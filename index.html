@@ -586,44 +586,59 @@ function renderGrid(){
   const list = prodOutlet().filter(p => (CAT === 'Semua' || (p.kategori || 'Lainnya') === CAT) && (!q || p.nama.toLowerCase().includes(q)));
   g.innerHTML = list.length ? list.map(p => `<button class="pcard" style="--h:${hue(p.kategori || '')}" onclick="pick('${p.id}')">
       <div class="pn">${esc(p.nama)}</div>
-      <div class="pb">${(p.varian || []).length ? '<span class="mini">Varian</span>' : ''}${p.topping && D.topping.length ? '<span class="mini">Topping</span>' : ''}</div>
+      <div class="pb">${(p.varian || []).length ? '<span class="mini">Varian</span>' : ''}${p.topping && D.topping.length ? '<span class="mini">Topping</span>' : ''}${(p.request || []).length ? '<span class="mini">Request</span>' : ''}</div>
       <div class="pp">${rp(p.harga)}</div></button>`).join('')
     : `<div style="grid-column:1/-1">${empty('tag', D.produk.length ? 'Tidak ditemukan' : 'Belum ada menu', isOwner() && !D.produk.length ? `<button class="btn pri" onclick="go('produk')">${ic('plus', 18)} Tambah Menu</button>` : '')}</div>`;
 }
 
-/* modal pilih varian/topping */
+/* modal pilih varian / topping / request (semua bisa pilih lebih dari satu) */
 let M = {};
+const vMulti = p => p.varianMulti !== false;
+const optBtn = (g, i, o) => `<button class="opt" data-g="${g}" data-i="${i}" onclick="mTog('${g}',${i})">${esc(o.nama)}${+o.harga ? `<small>+${rp(o.harga)}</small>` : ''}</button>`;
+const opsional = ' <span class="muted" style="font-weight:500">· opsional</span>';
 function pick(id){
   const p = D.produk.find(x => x.id === id); if (!p) return;
-  const vars = p.varian || [], tops = p.topping ? D.topping : [];
-  if (!vars.length && !tops.length) return addCart(p, null, [], '', 1);
-  M = { p, v: vars.length ? 0 : -1, t: new Set(), qty: 1 };
+  const vars = p.varian || [], tops = p.topping ? D.topping : [], reqs = p.request || [];
+  if (!vars.length && !tops.length && !reqs.length) return addCart(p, [], [], [], '', 1);
+  M = { p, v: new Set(vars.length && p.varianWajib ? [0] : []), t: new Set(), r: new Set(), qty: 1 };
   openModal(`<div class="mh"><div><h3>${esc(p.nama)}</h3><div class="muted">${rp(p.harga)}</div></div>${xbtn()}</div>
-    ${vars.length ? `<div class="fl">Varian</div><div class="chips" id="mv">${vars.map((v, i) => `<button class="opt" data-i="${i}" onclick="M.v=${i};mRefresh()">${esc(v.nama)}${+v.harga ? `<small>+${rp(v.harga)}</small>` : ''}</button>`).join('')}</div>` : ''}
-    ${tops.length ? `<div class="fl">Topping</div><div class="chips" id="mt">${tops.map(t => `<button class="opt" data-id="${t.id}" onclick="M.t.has('${t.id}')?M.t.delete('${t.id}'):M.t.add('${t.id}');mRefresh()">${esc(t.nama)}<small>+${rp(t.harga)}</small></button>`).join('')}</div>` : ''}
-    <div class="fl">Catatan</div><input id="mnote" class="inp" placeholder="cth: less sugar" maxlength="60" onkeydown="if(event.key==='Enter')mAdd()">
+    ${vars.length ? `<div class="fl">Varian${p.varianWajib ? '' : opsional}${vMulti(p) ? ' <span class="muted" style="font-weight:500">· bisa lebih dari 1</span>' : ''}</div>
+      <div class="chips">${vars.map((v, i) => optBtn('v', i, v)).join('')}</div>` : ''}
+    ${tops.length ? `<div class="fl">Topping${opsional}</div><div class="chips">${tops.map((t, i) => optBtn('t', i, t)).join('')}</div>` : ''}
+    ${reqs.length ? `<div class="fl">Request${opsional}</div><div class="chips">${reqs.map((r, i) => optBtn('r', i, r)).join('')}</div>` : ''}
+    <div class="fl">Catatan</div><input id="mnote" class="inp" placeholder="Catatan lain" maxlength="60" onkeydown="if(event.key==='Enter')mAdd()">
     <div class="mf"><div class="qty"><button class="qb" onclick="M.qty=Math.max(1,M.qty-1);mRefresh()">${ic('minus', 18)}</button><b id="mq">1</b><button class="qb" onclick="M.qty++;mRefresh()">${ic('plus', 18)}</button></div>
     <button class="btn pri lg grow" id="madd" onclick="mAdd()"></button></div>`);
   mRefresh();
 }
-function mSel(){ const v = M.v >= 0 ? M.p.varian[M.v] : null; return { v, ts: D.topping.filter(t => M.t.has(t.id)) } }
-function unit(p, v, ts){
-  return {
-    harga: (+p.harga || 0) + (+(v && v.harga) || 0) + ts.reduce((a, t) => a + (+t.harga || 0), 0),
-    hpp: (+p.hpp || 0) + (+(v && v.hpp) || 0) + ts.reduce((a, t) => a + (+t.hpp || 0), 0)
-  };
+function mTog(g, i){
+  const set = M[g], p = M.p;
+  if (g === 'v' && !vMulti(p)){                          // varian pilih satu
+    if (set.has(i)){ if (!p.varianWajib) set.clear() } else { set.clear(); set.add(i) }
+  } else if (set.has(i)){
+    if (!(g === 'v' && p.varianWajib && set.size === 1)) set.delete(i);   // varian wajib: minimal 1
+  } else set.add(i);
+  mRefresh();
+}
+function mSel(){
+  const p = M.p, tops = p.topping ? D.topping : [];
+  const pickOf = (arr, set) => arr.filter((x, i) => set.has(i));
+  return { vs: pickOf(p.varian || [], M.v), ts: pickOf(tops, M.t), rs: pickOf(p.request || [], M.r) };
+}
+function unit(p, vs, ts, rs){
+  const all = [...vs, ...ts, ...rs];
+  return { harga: (+p.harga || 0) + all.reduce((a, x) => a + (+x.harga || 0), 0), hpp: (+p.hpp || 0) + all.reduce((a, x) => a + (+x.hpp || 0), 0) };
 }
 function mRefresh(){
-  document.querySelectorAll('#mv .opt').forEach(b => b.classList.toggle('on', +b.dataset.i === M.v));
-  document.querySelectorAll('#mt .opt').forEach(b => b.classList.toggle('on', M.t.has(b.dataset.id)));
+  document.querySelectorAll('#mbox .opt[data-g]').forEach(b => b.classList.toggle('on', M[b.dataset.g].has(+b.dataset.i)));
   $('#mq').textContent = M.qty;
-  const s = mSel(); $('#madd').textContent = 'Tambah · ' + rp(unit(M.p, s.v, s.ts).harga * M.qty);
+  const s = mSel(); $('#madd').textContent = 'Tambah · ' + rp(unit(M.p, s.vs, s.ts, s.rs).harga * M.qty);
 }
-function mAdd(){ const s = mSel(); addCart(M.p, s.v, s.ts, $('#mnote').value.trim(), M.qty); closeModal() }
-function addCart(p, v, ts, note, qty){
-  const u = unit(p, v, ts);
-  const it = { pid: p.id, nama: p.nama, varian: v ? v.nama : '', topping: ts.map(t => t.nama), catatan: note, harga: u.harga, hpp: u.hpp, qty };
-  const key = c => JSON.stringify([c.pid, c.varian, c.topping, c.catatan]);
+function mAdd(){ const s = mSel(); addCart(M.p, s.vs, s.ts, s.rs, $('#mnote').value.trim(), M.qty); closeModal() }
+function addCart(p, vs, ts, rs, note, qty){
+  const u = unit(p, vs, ts, rs);
+  const it = { pid: p.id, nama: p.nama, varian: vs.map(v => v.nama).join(', '), topping: ts.map(t => t.nama), request: rs.map(r => r.nama), catatan: note, harga: u.harga, hpp: u.hpp, qty };
+  const key = c => JSON.stringify([c.pid, c.varian, c.topping, c.request || [], c.catatan]);
   const ex = CART.find(c => key(c) === key(it));
   ex ? ex.qty += qty : CART.push(it);
   renderCart();
@@ -646,7 +661,7 @@ function renderCart(){
   el.innerHTML = `<div class="ch"><b>Pesanan</b><span class="badge pri">${n}</span><div class="sp"></div>${CART.length ? `<button class="link bad" onclick="CART=[];CASH=0;renderCart()">Kosongkan</button>` : ''}</div>
   <div class="clist">${CART.length ? CART.map((c, i) => `<div class="ci">
       <div class="cinfo" onclick="editNote(${i})"><div class="cn">${esc(c.nama)}</div>
-        ${c.varian || c.topping.length || c.catatan ? `<div class="cs">${[c.varian, c.topping.length ? '+ ' + c.topping.join(', ') : '', c.catatan ? '“' + c.catatan + '”' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+        ${extra(c) || c.catatan ? `<div class="cs">${[extra(c), c.catatan ? '“' + c.catatan + '”' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
         <div class="cp">${rp(c.harga * c.qty)}</div></div>
       <div class="qty sm"><button class="qb" onclick="cq(${i},-1)">${ic('minus', 16)}</button><b>${c.qty}</b><button class="qb" onclick="cq(${i},1)">${ic('plus', 16)}</button></div>
       <button class="icon-btn" onclick="CART.splice(${i},1);renderCart()">${ic('trash', 18)}</button>
@@ -742,7 +757,7 @@ function vRiwayat(force){
 }
 
 const fdtFull = d => { d = new Date(d); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + fT(d) };
-const extra = i => [i.varian, ...(i.topping || []).map(x => '+' + x)].filter(Boolean).join(', ');
+const extra = i => [i.varian, ...(i.topping || []).map(x => '+' + x), ...(i.request || [])].filter(Boolean).join(', ');
 function strukHtml(t){
   return `<div class="rc">
     <div class="rc-h"><b>${esc(D.set.nama)}</b><div>${esc(t.outlet || (curOutlet() || {}).nama || '')}</div></div>
@@ -1170,7 +1185,7 @@ function tblProd(){
   if (!D.produk.length) return empty('tag', 'Belum ada menu');
   return `<div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th></th></tr></thead><tbody>
   ${D.produk.map(p => { const mg = p.harga ? (p.harga - p.hpp) / p.harga : 0; return `<tr class="${p.aktif === false ? 'off' : ''}">
-    <td><b>${esc(p.nama)}</b>${(p.varian || []).length ? `<span class="mini">${p.varian.length} varian</span>` : ''}${p.topping ? '<span class="mini">topping</span>' : ''}</td>
+    <td><b>${esc(p.nama)}</b>${(p.varian || []).length ? `<span class="mini">${p.varian.length} varian</span>` : ''}${p.topping ? '<span class="mini">topping</span>' : ''}${(p.request || []).length ? `<span class="mini">${p.request.length} request</span>` : ''}</td>
     <td>${esc(p.kategori || '–')}</td><td class="r">${rp(p.harga)}</td><td class="r">${rp(p.hpp)}</td>
     <td class="r"><span class="badge ${mcls(mg)}">${pct(mg)}</span></td>
     <td class="r nowrap"><button class="icon-btn" onclick="editProd('${p.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('produk','${p.id}')">${ic('trash', 18)}</button></td></tr>` }).join('')}
@@ -1192,9 +1207,16 @@ function editTop(id){
 let EP = null;
 function editProd(id){
   const p = D.produk.find(x => x.id === id);
-  EP = p ? clone(p) : { id: uid(), nama: '', kategori: '', harga: 0, hpp: 0, varian: [], topping: false, outlets: [], aktif: true, _new: 1 };
-  EP.varian = EP.varian || []; renderEP();
+  EP = p ? clone(p) : { id: uid(), nama: '', kategori: '', harga: 0, hpp: 0, varian: [], request: [], varianMulti: true, topping: false, outlets: [], aktif: true, _new: 1 };
+  EP.varian = EP.varian || []; EP.request = EP.request || []; renderEP();
 }
+function optRows(g, label, ph){
+  const list = EP[g];
+  return `<div class="fl" style="justify-content:space-between">${label} <button class="link" onclick="syncEP();EP.${g}.push({nama:'',harga:0,hpp:0});renderEP()">${ic('plus', 14)} ${label}</button></div>
+  ${list.length ? `<div class="vrow muted" style="font-size:11px;font-weight:600;margin:0"><span>Nama</span><span>+ Harga</span><span>+ HPP</span><span></span></div>` : ''}
+  ${list.map((v, i) => `<div class="vrow"><input class="inp" data-g="${g}" data-f="n" data-i="${i}" value="${esc(v.nama)}" placeholder="${ph}"><input class="inp money" data-g="${g}" data-f="h" data-i="${i}" inputmode="numeric" value="${fm(v.harga)}" placeholder="0" oninput="fmtMoney(this)"><input class="inp money" data-g="${g}" data-f="p" data-i="${i}" inputmode="numeric" value="${fm(v.hpp)}" placeholder="0" oninput="fmtMoney(this)"><button class="icon-btn" onclick="syncEP();EP.${g}.splice(${i},1);renderEP()">${ic('x', 18)}</button></div>`).join('')}`;
+}
+const tog = (id, on, label) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span>${label}</label>`;
 function renderEP(){
   const cats = [...new Set(D.produk.map(p => p.kategori).filter(Boolean))];
   openModal(`<div class="mh"><h3>${EP._new ? 'Menu Baru' : 'Edit Menu'}</h3>${xbtn()}</div>
@@ -1204,11 +1226,10 @@ function renderEP(){
     <div><label class="fl">Harga Jual</label><input class="inp money" id="eHarga" inputmode="numeric" value="${fm(EP.harga)}" oninput="fmtMoney(this)"></div>
     <div><label class="fl">HPP</label><input class="inp money" id="eHpp" inputmode="numeric" value="${fm(EP.hpp)}" oninput="fmtMoney(this)"></div>
   </div>
-  <div class="fl" style="justify-content:space-between">Varian <button class="link" onclick="syncEP();EP.varian.push({nama:'',harga:0,hpp:0});renderEP()">${ic('plus', 14)} Varian</button></div>
-  ${EP.varian.length ? `<div class="vrow muted" style="font-size:11px;font-weight:600;margin:0"><span>Nama</span><span>+ Harga</span><span>+ HPP</span><span></span></div>` : ''}
-  ${EP.varian.map((v, i) => `<div class="vrow"><input class="inp" data-vn="${i}" value="${esc(v.nama)}" placeholder="Large"><input class="inp money" data-vh="${i}" inputmode="numeric" value="${fm(v.harga)}" placeholder="0" oninput="fmtMoney(this)"><input class="inp money" data-vp="${i}" inputmode="numeric" value="${fm(v.hpp)}" placeholder="0" oninput="fmtMoney(this)"><button class="icon-btn" onclick="syncEP();EP.varian.splice(${i},1);renderEP()">${ic('x', 18)}</button></div>`).join('')}
-  <div class="row" style="gap:24px"><label class="tog"><input type="checkbox" id="eTop" ${EP.topping ? 'checked' : ''}><span></span>Topping</label>
-  <label class="tog"><input type="checkbox" id="eAktif" ${EP.aktif !== false ? 'checked' : ''}><span></span>Aktif</label></div>
+  ${optRows('varian', 'Varian', 'Large')}
+  ${EP.varian.length ? `<div class="row" style="gap:24px;margin-top:-4px">${tog('eVW', EP.varianWajib, 'Wajib pilih')}${tog('eVM', EP.varianMulti !== false, 'Bisa pilih lebih dari 1')}</div>` : ''}
+  ${optRows('request', 'Request', 'Less Sugar')}
+  <div class="row" style="gap:24px;margin-top:8px">${tog('eTop', EP.topping, 'Topping')}${tog('eAktif', EP.aktif !== false, 'Aktif')}</div>
   ${outletPick(EP.outlets)}
   <div class="mf"><button class="btn pri lg grow" onclick="saveEP()">Simpan</button></div>`);
 }
@@ -1216,14 +1237,16 @@ function syncEP(){
   EP.nama = $('#eNama').value.trim(); EP.kategori = $('#eKat').value.trim();
   EP.harga = num($('#eHarga').value); EP.hpp = num($('#eHpp').value);
   EP.topping = $('#eTop').checked; EP.aktif = $('#eAktif').checked;
-  EP.varian = EP.varian.map((v, i) => ({ nama: $(`[data-vn="${i}"]`).value.trim(), harga: num($(`[data-vh="${i}"]`).value), hpp: num($(`[data-vp="${i}"]`).value) }));
+  if ($('#eVW')){ EP.varianWajib = $('#eVW').checked; EP.varianMulti = $('#eVM').checked }
+  const f = (g, k, i) => $(`[data-g="${g}"][data-f="${k}"][data-i="${i}"]`).value;
+  ['varian', 'request'].forEach(g => EP[g] = EP[g].map((v, i) => ({ nama: f(g, 'n', i).trim(), harga: num(f(g, 'h', i)), hpp: num(f(g, 'p', i)) })));
   EP.outlets = [...document.querySelectorAll('#mbox .eOut:checked')].map(x => x.value);
 }
 function saveEP(){
   syncEP();
   if (!EP.nama) return toast('Nama wajib diisi', 'bad');
   if (!EP.harga) return toast('Harga wajib diisi', 'bad');
-  EP.varian = EP.varian.filter(v => v.nama);
+  EP.varian = EP.varian.filter(v => v.nama); EP.request = EP.request.filter(v => v.nama);
   delete EP._new; upsert(D.produk, EP); dirty(); closeModal(); vProduk();
 }
 
@@ -1356,7 +1379,8 @@ function seed(){
     D.users = [{ id: uid(), nama: 'Andi', outletId: o1.id, pin: '1111' }, { id: uid(), nama: 'Sari', outletId: o2.id, pin: '2222' }];
     D.topping = [['Boba', 3000, 1000], ['Cheese Foam', 5000, 2000], ['Jelly', 3000, 800], ['Extra Shot', 5000, 2500]].map(([nama, harga, hpp]) => ({ id: uid(), nama, harga, hpp }));
     const V = () => [{ nama: 'Regular', harga: 0, hpp: 0 }, { nama: 'Large', harga: 5000, hpp: 2000 }];
-    const P = (nama, kategori, harga, hpp, varian, topping) => ({ id: uid(), nama, kategori, harga, hpp, varian: varian ? V() : [], topping: !!topping, outlets: [], aktif: true });
+    const R = () => ['Less Sugar', 'Normal Sugar', 'Less Ice', 'No Ice'].map(nama => ({ nama, harga: 0, hpp: 0 }));
+    const P = (nama, kategori, harga, hpp, varian, topping) => ({ id: uid(), nama, kategori, harga, hpp, varian: varian ? V() : [], varianWajib: !!varian, varianMulti: false, request: topping ? R() : [], topping: !!topping, outlets: [], aktif: true });
     D.produk = [P('Thai Tea', 'Minuman', 15000, 6000, 1, 1), P('Green Tea', 'Minuman', 15000, 6500, 1, 1), P('Kopi Susu', 'Minuman', 18000, 7000, 1, 1),
       P('Coklat', 'Minuman', 16000, 6500, 1, 1), P('Es Teh', 'Minuman', 6000, 1500), P('Air Mineral', 'Minuman', 5000, 2500),
       P('Roti Bakar', 'Makanan', 15000, 6000, 0, 0), P('Kentang Goreng', 'Makanan', 14000, 5500)];
