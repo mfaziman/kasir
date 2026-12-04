@@ -31,6 +31,8 @@ input,select,textarea{font:inherit;color:inherit}
 .inp:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
 .inp.sm{height:36px;width:auto;padding:0 10px}
 .money{text-align:right;font-weight:700;font-size:16px}
+textarea.inp{height:auto;padding:10px 12px;resize:vertical;line-height:1.45}
+.rc-x{text-align:center;white-space:pre-line;font-size:12px}
 .btn{height:42px;padding:0 16px;border-radius:10px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--line);white-space:nowrap;transition:.1s}
 .btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
 .btn.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
@@ -256,10 +258,10 @@ main.kasir{padding:0;overflow:hidden}
    ===================================================== */
 const K = 'posmo_v1';
 const DEF = {
-  outlets: [], users: [], produk: [], topping: [], bahan: [],
+  outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [],
   masterDirty: false,
-  set: { nama: 'Kasir', ownerPin: '1234', gasUrl: '', apiKey: '' }
+  set: { nama: 'Kasir', ownerPin: '1234', gasUrl: '', apiKey: '', header: '', footer: 'Terima kasih', showOutlet: true }
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 let D = load();
@@ -525,7 +527,7 @@ async function flush(){
   syncing = false; updSync();
   if (again) setTimeout(flush, 400);
 }
-function masterObj(){ return { outlets: D.outlets, users: D.users, produk: D.produk, topping: D.topping, bahan: D.bahan, set: { nama: D.set.nama, ownerPin: D.set.ownerPin }, v: Date.now() } }
+function masterObj(){ return { outlets: D.outlets, users: D.users, produk: D.produk, topping: D.topping, grup: D.grup, grupV: D.grupV, bahan: D.bahan, set: { nama: D.set.nama, ownerPin: D.set.ownerPin, header: D.set.header, footer: D.set.footer, showOutlet: D.set.showOutlet }, v: Date.now() } }
 let pushing = false;
 async function pushMaster(silent){
   if (!D.set.gasUrl) return silent || toast('Isi URL Sheets dulu', 'warn');
@@ -543,7 +545,8 @@ async function pullMaster(silent){
     const j = await r.json();
     if (!j.ok || !j.master) throw new Error(j.err || 'Master belum ada');
     const m = j.master;
-    ['outlets','users','produk','topping','bahan'].forEach(k => D[k] = m[k] || []);
+    ['outlets','users','produk','topping','grup','bahan'].forEach(k => D[k] = m[k] || []);
+    D.grupV = m.grupV || 0; migrateGrup();
     Object.assign(D.set, m.set || {});
     D.masterDirty = false; save();
     if (!silent) toast('Data diperbarui');
@@ -589,63 +592,83 @@ function renderGrid(){
   const list = prodOutlet().filter(p => (CAT === 'Semua' || (p.kategori || 'Lainnya') === CAT) && (!q || p.nama.toLowerCase().includes(q)));
   g.innerHTML = list.length ? list.map(p => `<button class="pcard" style="--h:${hue(p.kategori || '')}" onclick="pick('${p.id}')">
       <div class="pn">${esc(p.nama)}</div>
-      <div class="pb">${(p.varian || []).length ? '<span class="mini">Varian</span>' : ''}${p.topping && D.topping.length ? '<span class="mini">Topping</span>' : ''}${(p.request || []).length ? '<span class="mini">Request</span>' : ''}</div>
+      <div class="pb">${grupOf(p).map(g => `<span class="mini">${esc(g.nama)}</span>`).join('')}</div>
       <div class="pp">${rp(p.harga)}</div></button>`).join('')
     : `<div style="grid-column:1/-1">${empty('tag', D.produk.length ? 'Tidak ditemukan' : 'Belum ada menu', isOwner() && !D.produk.length ? `<button class="btn pri" onclick="go('produk')">${ic('plus', 18)} Tambah Menu</button>` : '')}</div>`;
 }
 
-/* modal pilih varian / topping / request (semua bisa pilih lebih dari satu) */
+/* ---------- GRUP PILIHAN (dipakai ulang di banyak menu) ---------- */
+const JENIS = [['varian', 'Varian'], ['topping', 'Topping'], ['request', 'Request']];
+const grupOf = p => (p.grup || []).map(id => D.grup.find(g => g.id === id)).filter(g => g && (g.opsi || []).length);
+// Ubah data lama (varian/request per menu + daftar topping) menjadi grup pilihan — sekali saja
+function migrateGrup(){
+  if (D.grupV) return;
+  D.grup = D.grup || [];
+  const sig = (j, w, m, o) => JSON.stringify([j, !!w, m !== false, o.map(x => [x.nama, +x.harga || 0, +x.hpp || 0])]);
+  const find = (jenis, nama, w, m, opsi) => {
+    const k = sig(jenis, w, m, opsi);
+    let g = D.grup.find(g => sig(g.jenis, g.wajib, g.multi, g.opsi) === k);
+    if (!g){
+      const n = D.grup.filter(x => x.nama === nama || x.nama.startsWith(nama + ' ')).length;
+      g = { id: uid(), nama: n ? nama + ' ' + (n + 1) : nama, jenis, wajib: !!w, multi: m !== false, opsi: opsi.map(o => ({ nama: o.nama, harga: +o.harga || 0, hpp: +o.hpp || 0 })) };
+      D.grup.push(g);
+    }
+    return g.id;
+  };
+  const topId = (D.topping || []).length ? find('topping', 'Topping', false, true, D.topping) : null;
+  D.produk.forEach(p => {
+    if (p.grup) return;
+    p.grup = [];
+    if ((p.varian || []).length) p.grup.push(find('varian', 'Varian', p.varianWajib, p.varianMulti, p.varian));
+    if (p.topping && topId) p.grup.push(topId);
+    if ((p.request || []).length) p.grup.push(find('request', 'Request', false, true, p.request));
+    ['varian', 'request', 'topping', 'varianWajib', 'varianMulti'].forEach(k => delete p[k]);
+  });
+  D.grupV = 1; save();
+}
+
 let M = {};
-const vMulti = p => p.varianMulti !== false;
-const optBtn = (g, i, o) => `<button class="opt" data-g="${g}" data-i="${i}" onclick="mTog('${g}',${i})">${esc(o.nama)}${+o.harga ? `<small>+${rp(o.harga)}</small>` : ''}</button>`;
 const opsional = ' <span class="muted" style="font-weight:500">· opsional</span>';
 function pick(id){
   const p = D.produk.find(x => x.id === id); if (!p) return;
-  const vars = p.varian || [], tops = p.topping ? D.topping : [], reqs = p.request || [];
-  if (!vars.length && !tops.length && !reqs.length) return addCart(p, [], [], [], '', 1);
-  M = { p, v: new Set(vars.length && p.varianWajib ? [0] : []), t: new Set(), r: new Set(), qty: 1 };
+  const gs = grupOf(p);
+  if (!gs.length) return addCart(p, [], '', 1);
+  M = { p, gs, sel: gs.map(g => new Set(g.wajib ? [0] : [])), qty: 1 };
   openModal(`<div class="mh"><div><h3>${esc(p.nama)}</h3><div class="muted">${rp(p.harga)}</div></div>${xbtn()}</div>
-    ${vars.length ? `<div class="fl">Varian${p.varianWajib ? '' : opsional}${vMulti(p) ? ' <span class="muted" style="font-weight:500">· bisa lebih dari 1</span>' : ''}</div>
-      <div class="chips">${vars.map((v, i) => optBtn('v', i, v)).join('')}</div>` : ''}
-    ${tops.length ? `<div class="fl">Topping${opsional}</div><div class="chips">${tops.map((t, i) => optBtn('t', i, t)).join('')}</div>` : ''}
-    ${reqs.length ? `<div class="fl">Request${opsional}</div><div class="chips">${reqs.map((r, i) => optBtn('r', i, r)).join('')}</div>` : ''}
+    ${gs.map((g, gi) => `<div class="fl">${esc(g.nama)}${g.wajib ? '' : opsional}${g.multi ? ' <span class="muted" style="font-weight:500">· bisa lebih dari 1</span>' : ''}</div>
+      <div class="chips">${g.opsi.map((o, i) => `<button class="opt" data-g="${gi}" data-i="${i}" onclick="mTog(${gi},${i})">${esc(o.nama)}${+o.harga ? `<small>+${rp(o.harga)}</small>` : ''}</button>`).join('')}</div>`).join('')}
     <div class="fl">Catatan</div><input id="mnote" class="inp" placeholder="Catatan lain" maxlength="60" onkeydown="if(event.key==='Enter')mAdd()">
     <div class="mf"><div class="qty"><button class="qb" onclick="M.qty=Math.max(1,M.qty-1);mRefresh()">${ic('minus', 18)}</button><b id="mq">1</b><button class="qb" onclick="M.qty++;mRefresh()">${ic('plus', 18)}</button></div>
     <button class="btn pri lg grow" id="madd" onclick="mAdd()"></button></div>`);
   mRefresh();
 }
-function mTog(g, i){
-  const set = M[g], p = M.p;
-  if (g === 'v' && !vMulti(p)){                          // varian pilih satu
-    if (set.has(i)){ if (!p.varianWajib) set.clear() } else { set.clear(); set.add(i) }
-  } else if (set.has(i)){
-    if (!(g === 'v' && p.varianWajib && set.size === 1)) set.delete(i);   // varian wajib: minimal 1
-  } else set.add(i);
+function mTog(gi, i){
+  const g = M.gs[gi], set = M.sel[gi];
+  if (!g.multi){ if (set.has(i)){ if (!g.wajib) set.clear() } else { set.clear(); set.add(i) } }
+  else if (set.has(i)){ if (!(g.wajib && set.size === 1)) set.delete(i) }
+  else set.add(i);
   mRefresh();
 }
-function mSel(){
-  const p = M.p, tops = p.topping ? D.topping : [];
-  const pickOf = (arr, set) => arr.filter((x, i) => set.has(i));
-  return { vs: pickOf(p.varian || [], M.v), ts: pickOf(tops, M.t), rs: pickOf(p.request || [], M.r) };
-}
-function unit(p, vs, ts, rs){
-  const all = [...vs, ...ts, ...rs];
+const mSel = () => M.gs.map((g, gi) => ({ g, opts: g.opsi.filter((o, i) => M.sel[gi].has(i)) }));
+function unit(p, picks){
+  const all = picks.flatMap(x => x.opts);
   return { harga: (+p.harga || 0) + all.reduce((a, x) => a + (+x.harga || 0), 0), hpp: (+p.hpp || 0) + all.reduce((a, x) => a + (+x.hpp || 0), 0) };
 }
 function mRefresh(){
-  document.querySelectorAll('#mbox .opt[data-g]').forEach(b => b.classList.toggle('on', M[b.dataset.g].has(+b.dataset.i)));
+  document.querySelectorAll('#mbox .opt[data-g]').forEach(b => b.classList.toggle('on', M.sel[+b.dataset.g].has(+b.dataset.i)));
   $('#mq').textContent = M.qty;
-  const s = mSel(); $('#madd').textContent = 'Tambah · ' + rp(unit(M.p, s.vs, s.ts, s.rs).harga * M.qty);
+  $('#madd').textContent = 'Tambah · ' + rp(unit(M.p, mSel()).harga * M.qty);
 }
-function mAdd(){ const s = mSel(); addCart(M.p, s.vs, s.ts, s.rs, $('#mnote').value.trim(), M.qty); closeModal() }
-function addCart(p, vs, ts, rs, note, qty){
-  const u = unit(p, vs, ts, rs);
-  const it = { pid: p.id, nama: p.nama, varian: vs.map(v => v.nama).join(', '), topping: ts.map(t => t.nama), request: rs.map(r => r.nama), catatan: note, harga: u.harga, hpp: u.hpp, qty };
+function mAdd(){ addCart(M.p, mSel(), $('#mnote').value.trim(), M.qty); closeModal() }
+function addCart(p, picks, note, qty){
+  const u = unit(p, picks), names = j => picks.filter(x => x.g.jenis === j).flatMap(x => x.opts.map(o => o.nama));
+  const it = { pid: p.id, nama: p.nama, varian: names('varian').join(', '), topping: names('topping'), request: names('request'), catatan: note, harga: u.harga, hpp: u.hpp, qty };
   const key = c => JSON.stringify([c.pid, c.varian, c.topping, c.request || [], c.catatan]);
   const ex = CART.find(c => key(c) === key(it));
   ex ? ex.qty += qty : CART.push(it);
   renderCart();
 }
+
 /* ---------- pesanan tersimpan (belum bayar) ---------- */
 let HOLD_ID = null;
 const holdsOutlet = () => S ? D.hold.filter(h => h.outletId === S.outletId) : [];
@@ -817,9 +840,11 @@ function vRiwayat(force){
 
 const fdtFull = d => { d = new Date(d); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + fT(d) };
 const extra = i => [i.varian, ...(i.topping || []).map(x => '+' + x), ...(i.request || [])].filter(Boolean).join(', ');
-function strukHtml(t){
+const lns = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+function strukHtml(t, st = D.set){
   return `<div class="rc">
-    <div class="rc-h"><b>${esc(D.set.nama)}</b><div>${esc(t.outlet || (curOutlet() || {}).nama || '')}</div></div>
+    <div class="rc-h"><b style="font-size:15px">${esc(st.nama)}</b>${st.showOutlet !== false ? `<div>${esc(t.outlet || (curOutlet() || {}).nama || '')}</div>` : ''}
+      ${lns(st.header).length ? `<div class="rc-x">${esc(lns(st.header).join('\n'))}</div>` : ''}</div>
     <div class="rc-m"><span>${esc(t.no)}</span><span>${fdtFull(t.waktu)}</span></div>
     <div class="rc-m"><span>${esc(t.kasir)}</span><span>Shift ${+t.shift || 1}</span></div>
     ${t.ket ? `<div class="rc-m"><span>Pesanan</span><b>${esc(t.ket)}</b></div>` : ''}<hr>
@@ -827,7 +852,7 @@ function strukHtml(t){
     <hr><div class="rc-t"><span>Total</span><b>${rp(t.total)}</b></div>
     <div class="rc-m"><span>${esc(t.metode)}</span><span>${rp(t.diterima != null ? t.diterima : t.total)}</span></div>
     ${t.metode === 'Tunai' && t.kembali != null ? `<div class="rc-m"><span>Kembali</span><span>${rp(t.kembali)}</span></div>` : ''}
-    <div class="rc-f">Terima kasih</div></div>`;
+    ${lns(st.footer).length ? `<div class="rc-f rc-x">${esc(lns(st.footer).join('\n'))}</div>` : ''}</div>`;
 }
 function dapurHtml(t){
   return `<div class="rc"><div class="rc-h"><b>DAPUR</b><div style="font-size:22px;font-weight:800">${esc(t.no)}</div><div>${fT(t.waktu)} · Shift ${+t.shift || 1} · ${esc(t.kasir)}</div></div><hr>
@@ -922,8 +947,11 @@ function esc_pos(){
   };
   return a;
 }
-function tiketCust(t){
-  const p = esc_pos().init().center().bold(1).size(1, 2).lines(D.set.nama).size(1, 1).bold(0).lines(t.outlet || (curOutlet() || {}).nama || '').left().hr()
+function tiketCust(t, st = D.set){
+  const p = esc_pos().init().center().bold(1).size(1, 2).lines(st.nama).size(1, 1).bold(0);
+  if (st.showOutlet !== false) p.lines(t.outlet || (curOutlet() || {}).nama || '');
+  lns(st.header).forEach(l => p.lines(l));
+  p.left().hr()
     .line(lr(t.no, fdtFull(t.waktu))).line(lr(t.kasir, 'Shift ' + (+t.shift || 1)));
   if (t.ket) p.line(lr('Pesanan', t.ket));
   p.hr();
@@ -936,7 +964,8 @@ function tiketCust(t){
   p.hr().bold(1).size(1, 2).line(lr('TOTAL', rpp(t.total))).size(1, 1).bold(0)
    .line(lr(t.metode, rpp(t.diterima != null ? t.diterima : t.total)));
   if (t.metode === 'Tunai' && t.kembali != null) p.line(lr('Kembali', rpp(t.kembali)));
-  return p.hr().center().line('Terima kasih').end().bytes();
+  p.hr().center(); lns(st.footer).forEach(l => p.lines(l));
+  return p.end().bytes();
 }
 function tiketDapur(t){
   const p = esc_pos().init().center().bold(1).line('*** DAPUR ***').size(2, 2).lines(t.ket && t.ket !== t.no ? t.ket : t.no).size(1, 1);
@@ -1244,48 +1273,83 @@ function delItem(kind, id, after){
    ===================================================== */
 const mcls = m => m >= .5 ? 'ok' : m >= .3 ? 'warn' : 'bad';
 function vProduk(){
+  if (PTAB !== 'grup') PTAB = 'menu';
   const isM = PTAB === 'menu';
   $('#main').innerHTML = `<div class="bar"><h2>Produk & HPP</h2>
-    <div class="seg sm">${[['menu', 'Menu'], ['topping', 'Topping']].map(([v, l]) => `<button class="${PTAB === v ? 'on' : ''}" onclick="PTAB='${v}';vProduk()">${l}</button>`).join('')}</div>
-    <div class="sp"></div><button class="btn pri" onclick="${isM ? 'editProd()' : 'editTop()'}">${ic('plus', 18)} ${isM ? 'Menu' : 'Topping'}</button></div>
-  ${isM ? tblProd() : tblTop()}`;
+    <div class="seg sm">${[['menu', 'Menu'], ['grup', 'Grup Pilihan']].map(([v, l]) => `<button class="${PTAB === v ? 'on' : ''}" onclick="PTAB='${v}';vProduk()">${l}</button>`).join('')}</div>
+    <div class="sp"></div><button class="btn pri" onclick="${isM ? 'editProd()' : 'editGrup()'}">${ic('plus', 18)} ${isM ? 'Menu' : 'Grup'}</button></div>
+  ${isM ? tblProd() : tblGrup()}`;
 }
 function tblProd(){
   if (!D.produk.length) return empty('tag', 'Belum ada menu');
   return `<div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th></th></tr></thead><tbody>
   ${D.produk.map(p => { const mg = p.harga ? (p.harga - p.hpp) / p.harga : 0; return `<tr class="${p.aktif === false ? 'off' : ''}">
-    <td><b>${esc(p.nama)}</b>${(p.varian || []).length ? `<span class="mini">${p.varian.length} varian</span>` : ''}${p.topping ? '<span class="mini">topping</span>' : ''}${(p.request || []).length ? `<span class="mini">${p.request.length} request</span>` : ''}</td>
+    <td><b>${esc(p.nama)}</b>${grupOf(p).map(g => `<span class="mini">${esc(g.nama)}</span>`).join('')}</td>
     <td>${esc(p.kategori || '–')}</td><td class="r">${rp(p.harga)}</td><td class="r">${rp(p.hpp)}</td>
     <td class="r"><span class="badge ${mcls(mg)}">${pct(mg)}</span></td>
     <td class="r nowrap"><button class="icon-btn" onclick="editProd('${p.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('produk','${p.id}')">${ic('trash', 18)}</button></td></tr>` }).join('')}
   </tbody></table></div>`;
 }
-function tblTop(){
-  if (!D.topping.length) return empty('tag', 'Belum ada topping');
-  return `<div class="card tw"><table class="tbl"><thead><tr><th>Topping</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th></th></tr></thead><tbody>
-  ${D.topping.map(t => { const mg = t.harga ? (t.harga - t.hpp) / t.harga : 0; return `<tr><td><b>${esc(t.nama)}</b></td><td class="r">${rp(t.harga)}</td><td class="r">${rp(t.hpp)}</td>
-    <td class="r"><span class="badge ${mcls(mg)}">${pct(mg)}</span></td>
-    <td class="r nowrap"><button class="icon-btn" onclick="editTop('${t.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('topping','${t.id}')">${ic('trash', 18)}</button></td></tr>` }).join('')}
+function tblGrup(){
+  if (!D.grup.length) return empty('layers', 'Belum ada grup pilihan', `<div class="muted" style="font-size:13px">Contoh: Topping, Ukuran, Gula, Es</div>`);
+  return `<div class="card tw"><table class="tbl"><thead><tr><th>Grup</th><th>Pilihan</th><th>Aturan</th><th class="r">Dipakai</th><th></th></tr></thead><tbody>
+  ${D.grup.map(g => `<tr><td><b>${esc(g.nama)}</b> <span class="mini">${(JENIS.find(x => x[0] === g.jenis) || JENIS[0])[1]}</span></td>
+    <td class="muted">${esc(g.opsi.map(o => o.nama + (+o.harga ? ' +' + fm(o.harga) : '')).join(', '))}</td>
+    <td><div class="row">${g.wajib ? '<span class="badge warn">Wajib</span>' : '<span class="badge">Opsional</span>'}${g.multi ? '<span class="badge pri">Banyak</span>' : '<span class="badge">Pilih 1</span>'}</div></td>
+    <td class="r">${D.produk.filter(p => (p.grup || []).includes(g.id)).length} menu</td>
+    <td class="r nowrap"><button class="icon-btn" onclick="editGrup('${g.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delGrup('${g.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
   </tbody></table></div>`;
 }
-function editTop(id){
-  const t = D.topping.find(x => x.id === id) || { id: uid(), nama: '', harga: 0, hpp: 0 };
-  formModal(id ? 'Edit Topping' : 'Topping Baru', t, [['nama', 'Nama', 'wide'], ['harga', 'Harga Jual', 'money'], ['hpp', 'HPP', 'money']],
-    o => { if (!o.nama) return 'Nama wajib diisi'; upsert(D.topping, o); dirty(); vProduk() });
+const tog = (id, on, label) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span>${label}</label>`;
+
+/* editor grup */
+let EG = null, EG_BACK = false;
+function editGrup(id, back){
+  const g = D.grup.find(x => x.id === id);
+  EG = g ? clone(g) : { id: uid(), nama: '', jenis: 'varian', wajib: false, multi: true, opsi: [{ nama: '', harga: 0, hpp: 0 }], _new: 1 };
+  EG_BACK = !!back; renderEG();
 }
+function renderEG(){
+  openModal(`<div class="mh"><h3>${EG._new ? 'Grup Baru' : 'Edit Grup'}</h3>${EG_BACK ? `<button class="link" onclick="renderEP()">Kembali</button>` : xbtn()}</div>
+  <label class="fl">Nama Grup</label><input id="gNama" class="inp" value="${esc(EG.nama)}" placeholder="cth: Topping, Ukuran, Gula">
+  <label class="fl">Masuk kolom (struk & Sheets)</label>
+  <div class="seg sm">${JENIS.map(([v, l]) => `<button class="${EG.jenis === v ? 'on' : ''}" onclick="syncEG();EG.jenis='${v}';renderEG()">${l}</button>`).join('')}</div>
+  <div class="row" style="gap:24px">${tog('gW', EG.wajib, 'Wajib pilih')}${tog('gM', EG.multi, 'Bisa pilih lebih dari 1')}</div>
+  <div class="fl" style="justify-content:space-between;margin-top:14px">Pilihan <button class="link" onclick="syncEG();EG.opsi.push({nama:'',harga:0,hpp:0});renderEG()">${ic('plus', 14)} Pilihan</button></div>
+  <div class="vrow muted" style="font-size:11px;font-weight:600;margin:0"><span>Nama</span><span>+ Harga</span><span>+ HPP</span><span></span></div>
+  ${EG.opsi.map((o, i) => `<div class="vrow"><input class="inp" data-f="n" data-i="${i}" value="${esc(o.nama)}" placeholder="cth: Boba"><input class="inp money" data-f="h" data-i="${i}" inputmode="numeric" value="${fm(o.harga)}" placeholder="0" oninput="fmtMoney(this)"><input class="inp money" data-f="p" data-i="${i}" inputmode="numeric" value="${fm(o.hpp)}" placeholder="0" oninput="fmtMoney(this)"><button class="icon-btn" onclick="syncEG();EG.opsi.splice(${i},1);renderEG()">${ic('x', 18)}</button></div>`).join('')}
+  <div class="mf"><button class="btn pri lg grow" onclick="saveEG()">Simpan Grup</button></div>`);
+}
+function syncEG(){
+  EG.nama = $('#gNama').value.trim(); EG.wajib = $('#gW').checked; EG.multi = $('#gM').checked;
+  const f = (k, i) => $(`#mbox [data-f="${k}"][data-i="${i}"]`).value;
+  EG.opsi = EG.opsi.map((o, i) => ({ nama: f('n', i).trim(), harga: num(f('h', i)), hpp: num(f('p', i)) }));
+}
+function saveEG(){
+  syncEG();
+  EG.opsi = EG.opsi.filter(o => o.nama);
+  if (!EG.nama) return toast('Nama grup wajib diisi', 'bad');
+  if (!EG.opsi.length) return toast('Isi minimal 1 pilihan', 'bad');
+  delete EG._new; upsert(D.grup, EG); dirty();
+  if (EG_BACK){ if (!EP.grup.includes(EG.id)) EP.grup.push(EG.id); renderEP() }
+  else { closeModal(); vProduk() }
+}
+function delGrup(id){
+  const n = D.produk.filter(p => (p.grup || []).includes(id)).length;
+  confirmBox(`Hapus grup ini?${n ? `<br><span class="badge warn">Dipakai ${n} menu</span>` : ''}`, () => {
+    D.grup = D.grup.filter(g => g.id !== id);
+    D.produk.forEach(p => p.grup = (p.grup || []).filter(x => x !== id));
+    dirty(); vProduk();
+  }, true);
+}
+
+/* editor menu */
 let EP = null;
 function editProd(id){
   const p = D.produk.find(x => x.id === id);
-  EP = p ? clone(p) : { id: uid(), nama: '', kategori: '', harga: 0, hpp: 0, varian: [], request: [], varianMulti: true, topping: false, outlets: [], aktif: true, _new: 1 };
-  EP.varian = EP.varian || []; EP.request = EP.request || []; renderEP();
+  EP = p ? clone(p) : { id: uid(), nama: '', kategori: '', harga: 0, hpp: 0, grup: [], outlets: [], aktif: true, _new: 1 };
+  EP.grup = EP.grup || []; renderEP();
 }
-function optRows(g, label, ph){
-  const list = EP[g];
-  return `<div class="fl" style="justify-content:space-between">${label} <button class="link" onclick="syncEP();EP.${g}.push({nama:'',harga:0,hpp:0});renderEP()">${ic('plus', 14)} ${label}</button></div>
-  ${list.length ? `<div class="vrow muted" style="font-size:11px;font-weight:600;margin:0"><span>Nama</span><span>+ Harga</span><span>+ HPP</span><span></span></div>` : ''}
-  ${list.map((v, i) => `<div class="vrow"><input class="inp" data-g="${g}" data-f="n" data-i="${i}" value="${esc(v.nama)}" placeholder="${ph}"><input class="inp money" data-g="${g}" data-f="h" data-i="${i}" inputmode="numeric" value="${fm(v.harga)}" placeholder="0" oninput="fmtMoney(this)"><input class="inp money" data-g="${g}" data-f="p" data-i="${i}" inputmode="numeric" value="${fm(v.hpp)}" placeholder="0" oninput="fmtMoney(this)"><button class="icon-btn" onclick="syncEP();EP.${g}.splice(${i},1);renderEP()">${ic('x', 18)}</button></div>`).join('')}`;
-}
-const tog = (id, on, label) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span>${label}</label>`;
 function renderEP(){
   const cats = [...new Set(D.produk.map(p => p.kategori).filter(Boolean))];
   openModal(`<div class="mh"><h3>${EP._new ? 'Menu Baru' : 'Edit Menu'}</h3>${xbtn()}</div>
@@ -1295,27 +1359,27 @@ function renderEP(){
     <div><label class="fl">Harga Jual</label><input class="inp money" id="eHarga" inputmode="numeric" value="${fm(EP.harga)}" oninput="fmtMoney(this)"></div>
     <div><label class="fl">HPP</label><input class="inp money" id="eHpp" inputmode="numeric" value="${fm(EP.hpp)}" oninput="fmtMoney(this)"></div>
   </div>
-  ${optRows('varian', 'Varian', 'Large')}
-  ${EP.varian.length ? `<div class="row" style="gap:24px;margin-top:-4px">${tog('eVW', EP.varianWajib, 'Wajib pilih')}${tog('eVM', EP.varianMulti !== false, 'Bisa pilih lebih dari 1')}</div>` : ''}
-  ${optRows('request', 'Request', 'Less Sugar')}
-  <div class="row" style="gap:24px;margin-top:8px">${tog('eTop', EP.topping, 'Topping')}${tog('eAktif', EP.aktif !== false, 'Aktif')}</div>
+  <div class="fl" style="justify-content:space-between;margin-top:14px">Grup Pilihan <span class="muted" style="font-weight:500">· ketuk untuk pakai</span><div class="sp"></div>
+    <button class="link" onclick="syncEP();editGrup(null,true)">${ic('plus', 14)} Grup baru</button></div>
+  ${D.grup.length ? `<div class="chips">${D.grup.map(g => `<label class="opt chk"><input type="checkbox" class="eGrp" value="${g.id}" ${EP.grup.includes(g.id) ? 'checked' : ''}>
+      <span>${esc(g.nama)}<small style="display:block;font-weight:500">${esc(g.opsi.slice(0, 3).map(o => o.nama).join(', '))}${g.opsi.length > 3 ? ', …' : ''}</small></span></label>`).join('')}</div>`
+    : `<div class="note">Belum ada grup. Tekan "+ Grup baru" untuk membuat (misal Topping).</div>`}
+  <div class="row" style="gap:24px;margin-top:10px">${tog('eAktif', EP.aktif !== false, 'Aktif')}</div>
   ${outletPick(EP.outlets)}
   <div class="mf"><button class="btn pri lg grow" onclick="saveEP()">Simpan</button></div>`);
 }
 function syncEP(){
   EP.nama = $('#eNama').value.trim(); EP.kategori = $('#eKat').value.trim();
   EP.harga = num($('#eHarga').value); EP.hpp = num($('#eHpp').value);
-  EP.topping = $('#eTop').checked; EP.aktif = $('#eAktif').checked;
-  if ($('#eVW')){ EP.varianWajib = $('#eVW').checked; EP.varianMulti = $('#eVM').checked }
-  const f = (g, k, i) => $(`[data-g="${g}"][data-f="${k}"][data-i="${i}"]`).value;
-  ['varian', 'request'].forEach(g => EP[g] = EP[g].map((v, i) => ({ nama: f(g, 'n', i).trim(), harga: num(f(g, 'h', i)), hpp: num(f(g, 'p', i)) })));
+  EP.aktif = $('#eAktif').checked;
+  const on = new Set([...document.querySelectorAll('#mbox .eGrp:checked')].map(x => x.value));
+  EP.grup = D.grup.map(g => g.id).filter(id => on.has(id));
   EP.outlets = [...document.querySelectorAll('#mbox .eOut:checked')].map(x => x.value);
 }
 function saveEP(){
   syncEP();
   if (!EP.nama) return toast('Nama wajib diisi', 'bad');
   if (!EP.harga) return toast('Harga wajib diisi', 'bad');
-  EP.varian = EP.varian.filter(v => v.nama); EP.request = EP.request.filter(v => v.nama);
   delete EP._new; upsert(D.produk, EP); dirty(); closeModal(); vProduk();
 }
 
@@ -1350,7 +1414,7 @@ function vOutlet(){
   $('#main').innerHTML = `<div class="stack">
   <div class="card"><div class="ch"><b>Outlet</b><span class="badge pri">${D.outlets.length}</span><div class="sp"></div><button class="btn pri" onclick="editOutlet()">${ic('plus', 18)} Outlet</button></div>
     ${D.outlets.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Nama</th><th>Kode</th><th>Tab Sheets</th><th></th></tr></thead><tbody>
-    ${D.outlets.map(o => `<tr><td><b>${esc(o.nama)}</b></td><td><span class="badge">${esc(o.kode)}</span></td><td class="muted">Outlet_${o.no}</td>
+    ${D.outlets.map(o => `<tr><td><b>${esc(o.nama)}</b></td><td><span class="badge">${esc(o.kode)}</span></td><td class="muted">${esc(o.nama)}</td>
       <td class="r nowrap"><button class="icon-btn" onclick="editOutlet('${o.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delOutlet('${o.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
     </tbody></table></div>` : empty('store', 'Belum ada outlet')}</div>
   <div class="card"><div class="ch"><b>Akun Karyawan</b><span class="badge pri">${D.users.length}</span><div class="sp"></div><button class="btn pri" onclick="editUser()" ${D.outlets.length ? '' : 'disabled'}>${ic('plus', 18)} Akun</button></div>
@@ -1400,8 +1464,21 @@ function editOwnerPin(){
    ===================================================== */
 function vSet(){
   $('#main').innerHTML = `<div class="stack">
+  <div class="card pad"><h3 class="ct">${ic('print', 18)} Struk</h3>
+    <div class="grid2" style="margin:0;align-items:start">
+      <div>
+        <label class="fl">Nama Usaha</label><input id="sNama" class="inp" value="${esc(D.set.nama)}" oninput="prevStruk()">
+        <label class="fl">Header <span class="muted" style="font-weight:500">· 1 baris = 1 enter</span></label>
+        <textarea id="sHead" class="inp" rows="3" placeholder="Jl. Merdeka No. 10&#10;WA 0812-xxxx-xxxx&#10;IG @namausaha" oninput="prevStruk()">${esc(D.set.header)}</textarea>
+        <label class="fl">Footer</label>
+        <textarea id="sFoot" class="inp" rows="3" placeholder="Terima kasih&#10;WiFi: tehku / 12345678" oninput="prevStruk()">${esc(D.set.footer)}</textarea>
+        <label class="tog" style="margin-top:10px"><input type="checkbox" id="sOut" ${D.set.showOutlet !== false ? 'checked' : ''} onchange="prevStruk()"><span></span>Tampilkan nama outlet</label>
+        <div class="mf"><button class="btn" onclick="tesStruk()">${ic('print', 18)} Tes Cetak</button><button class="btn pri grow" onclick="simpanStruk()">Simpan</button></div>
+      </div>
+      <div><label class="fl">Pratinjau</label><div id="sPrev"></div></div>
+    </div>
+  </div>
   <div class="card pad"><h3 class="ct">${ic('sheet', 18)} Google Sheets</h3>
-    <label class="fl">Nama Usaha (struk)</label><input id="sNama" class="inp" value="${esc(D.set.nama)}">
     <label class="fl">URL Web App</label><input id="sUrl" class="inp" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(D.set.gasUrl)}">
     <label class="fl">Kunci API (opsional)</label><input id="sKey" class="inp" value="${esc(D.set.apiKey)}">
     <div class="mf"><button class="btn" onclick="tesKoneksi()">Tes</button><button class="btn pri grow" onclick="simpanSet()">Simpan</button></div>
@@ -1419,9 +1496,22 @@ function vSet(){
     <button class="btn" onclick="seed()">Isi Data Contoh</button>
     <button class="btn danger" onclick="confirmBox('Hapus SEMUA data di perangkat ini?',()=>{localStorage.removeItem(K);localStorage.removeItem(K+'_ses');location.reload()},true)">${ic('trash', 18)} Reset</button></div>
   </div></div>`;
+  prevStruk();
+}
+const formStruk = () => Object.assign({}, D.set, { nama: $('#sNama').value.trim() || 'Kasir', header: $('#sHead').value, footer: $('#sFoot').value, showOutlet: $('#sOut').checked });
+const contohTrx = () => ({ no: 'OUT1-S1-A001', waktu: new Date().toISOString(), outlet: (curOutlet() || {}).nama || 'Outlet', kasir: S.nama, shift: curShift() || 1, metode: 'Tunai', total: 23000, diterima: 25000, kembali: 2000,
+  items: [{ nama: 'Contoh Menu', varian: 'Large', topping: ['Boba'], request: [], catatan: '', qty: 1, harga: 23000 }] });
+function prevStruk(){ const el = $('#sPrev'); if (el) el.innerHTML = strukHtml(contohTrx(), formStruk()) }
+function simpanStruk(){ Object.assign(D.set, formStruk()); dirty(); toast('Struk tersimpan'); flush() }
+async function tesStruk(){
+  const st = formStruk(), t = contohTrx();
+  try{
+    if (PS.mode === 'browser'){ $('#struk').innerHTML = strukHtml(t, st); return window.print() }
+    if (PS.mode === 'rawbt') return rawbt(tiketCust(t, st));
+    await bleWrite('cust', tiketCust(t, st));
+  }catch(e){ toast(e.message || 'Gagal cetak', 'bad') }
 }
 function simpanSet(){
-  D.set.nama = $('#sNama').value.trim() || 'Kasir';
   D.set.gasUrl = $('#sUrl').value.trim(); D.set.apiKey = $('#sKey').value.trim();
   dirty(); toast('Tersimpan'); flush();
 }
@@ -1446,13 +1536,17 @@ function seed(){
     const o1 = { id: uid(), no: 1, kode: 'OUT1', nama: 'Outlet Pusat' }, o2 = { id: uid(), no: 2, kode: 'OUT2', nama: 'Outlet Kampus' };
     D.outlets = [o1, o2];
     D.users = [{ id: uid(), nama: 'Andi', outletId: o1.id, pin: '1111' }, { id: uid(), nama: 'Sari', outletId: o2.id, pin: '2222' }];
-    D.topping = [['Boba', 3000, 1000], ['Cheese Foam', 5000, 2000], ['Jelly', 3000, 800], ['Extra Shot', 5000, 2500]].map(([nama, harga, hpp]) => ({ id: uid(), nama, harga, hpp }));
-    const V = () => [{ nama: 'Regular', harga: 0, hpp: 0 }, { nama: 'Large', harga: 5000, hpp: 2000 }];
-    const R = () => ['Less Sugar', 'Normal Sugar', 'Less Ice', 'No Ice'].map(nama => ({ nama, harga: 0, hpp: 0 }));
-    const P = (nama, kategori, harga, hpp, varian, topping) => ({ id: uid(), nama, kategori, harga, hpp, varian: varian ? V() : [], varianWajib: !!varian, varianMulti: false, request: topping ? R() : [], topping: !!topping, outlets: [], aktif: true });
-    D.produk = [P('Thai Tea', 'Minuman', 15000, 6000, 1, 1), P('Green Tea', 'Minuman', 15000, 6500, 1, 1), P('Kopi Susu', 'Minuman', 18000, 7000, 1, 1),
-      P('Coklat', 'Minuman', 16000, 6500, 1, 1), P('Es Teh', 'Minuman', 6000, 1500), P('Air Mineral', 'Minuman', 5000, 2500),
-      P('Roti Bakar', 'Makanan', 15000, 6000, 0, 0), P('Kentang Goreng', 'Makanan', 14000, 5500)];
+    const G = (nama, jenis, wajib, multi, opsi) => ({ id: uid(), nama, jenis, wajib, multi, opsi: opsi.map(([nama, harga = 0, hpp = 0]) => ({ nama, harga, hpp })) });
+    const gU = G('Ukuran', 'varian', true, false, [['Regular'], ['Large', 5000, 2000]]);
+    const gT = G('Topping', 'topping', false, true, [['Boba', 3000, 1000], ['Cheese Foam', 5000, 2000], ['Jelly', 3000, 800], ['Extra Shot', 5000, 2500]]);
+    const gG = G('Gula', 'request', false, false, [['Less Sugar'], ['Normal Sugar'], ['No Sugar']]);
+    const gE = G('Es', 'request', false, false, [['Less Ice'], ['No Ice'], ['Hangat']]);
+    D.grup = [gU, gT, gG, gE]; D.grupV = 1; D.topping = [];
+    const minum = [gU.id, gT.id, gG.id, gE.id];
+    const P = (nama, kategori, harga, hpp, grup = []) => ({ id: uid(), nama, kategori, harga, hpp, grup, outlets: [], aktif: true });
+    D.produk = [P('Thai Tea', 'Minuman', 15000, 6000, minum), P('Green Tea', 'Minuman', 15000, 6500, minum), P('Kopi Susu', 'Minuman', 18000, 7000, minum),
+      P('Coklat', 'Minuman', 16000, 6500, minum), P('Es Teh', 'Minuman', 6000, 1500, [gG.id, gE.id]), P('Air Mineral', 'Minuman', 5000, 2500),
+      P('Roti Bakar', 'Makanan', 15000, 6000), P('Kentang Goreng', 'Makanan', 14000, 5500)];
     D.bahan = ['Susu UHT', 'Kental Manis', 'Gula Cair', 'Bubuk Thai Tea', 'Bubuk Green Tea', 'Kopi', 'Coklat Bubuk', 'Boba', 'Cup 16oz', 'Sedotan', 'Es Batu', 'Roti']
       .map(nama => ({ id: uid(), nama, satuan: '', outlets: [] }));
     D.stok = {}; S.outletId = o1.id; setSes(S);
@@ -1471,6 +1565,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/goo
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 (function boot(){
+  migrateGrup();
   if (S && (S.role === 'owner' || curOutlet())){ VIEW = isOwner() ? 'dash' : 'kasir'; showApp() } else { setSes(null); showLogin() }
   setInterval(flush, 30000);
   addEventListener('online', () => { NETBAD = 0; flush() }); addEventListener('offline', updSync);
