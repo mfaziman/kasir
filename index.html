@@ -199,6 +199,8 @@ main.kasir{padding:0;overflow:hidden}
 
 .prow{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .note{font-size:13px;color:var(--muted);padding:6px 0}
+.hold{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hold:last-child{border-bottom:0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,90px);background:var(--text);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.2s;z-index:99;pointer-events:none;max-width:90vw}
 #toast.show{transform:translate(-50%,0);opacity:1}
 #toast.bad{background:var(--bad)}#toast.warn{background:var(--warn)}
@@ -255,7 +257,7 @@ main.kasir{padding:0;overflow:hidden}
 const K = 'posmo_v1';
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], bahan: [],
-  stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {},
+  stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [],
   masterDirty: false,
   set: { nama: 'Kasir', ownerPin: '1234', gasUrl: '', apiKey: '' }
 };
@@ -311,6 +313,7 @@ const I = {
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   key:'<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  save:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'
 };
 const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
@@ -379,7 +382,7 @@ function doLogin(){
     VIEW = 'kasir';
     if (D.set.gasUrl) pullMaster(true);
   }
-  LOUT = oid; CART = []; CASH = 0; DSRC = null; RDATE = ''; RSHIFT = 0; RC = {}; showApp();
+  LOUT = oid; CART = []; CASH = 0; HOLD_ID = null; DSRC = null; RDATE = ''; RSHIFT = 0; RC = {}; showApp();
 }
 function logout(){
   if (CART.length) return confirmBox('Keranjang belum dibayar. Tetap keluar?', () => { CART = []; logout() }, true);
@@ -643,6 +646,57 @@ function addCart(p, vs, ts, rs, note, qty){
   ex ? ex.qty += qty : CART.push(it);
   renderCart();
 }
+/* ---------- pesanan tersimpan (belum bayar) ---------- */
+let HOLD_ID = null;
+const holdsOutlet = () => S ? D.hold.filter(h => h.outletId === S.outletId) : [];
+const curHold = () => S && D.hold.find(h => h.id === HOLD_ID && h.outletId === S.outletId);
+function simpanPesanan(){
+  if (!CART.length) return;
+  const h = curHold(), unsent = CART.some(c => c.qty > (c.sent || 0));
+  openModal(`<div class="mh"><h3>Simpan Pesanan</h3>${xbtn()}</div>
+    <label class="fl">Nama / Meja</label>
+    <input id="hNama" class="inp" value="${esc(h ? h.nama : 'Pesanan ' + (holdsOutlet().length + 1))}" maxlength="40" onfocus="this.select()" onkeydown="if(event.key==='Enter')doSimpan()">
+    ${unsent ? `<label class="tog" style="margin-top:12px"><input type="checkbox" id="hDapur" ${PS.autoDapur ? 'checked' : ''}><span></span>Kirim ke dapur</label>` : ''}
+    <div class="mf"><button class="btn pri lg grow" onclick="doSimpan()">${ic('save', 18)} Simpan</button></div>`, 'narrow');
+  setTimeout(() => $('#hNama') && $('#hNama').focus(), 60);
+}
+function doSimpan(){
+  const nama = $('#hNama').value.trim() || 'Pesanan', dapur = $('#hDapur') && $('#hDapur').checked;
+  let h = curHold();
+  if (!h){ h = { id: uid(), outletId: S.outletId }; D.hold.push(h) }
+  if (dapur){
+    const tk = unsentT({ no: nama, ket: nama, waktu: new Date().toISOString(), kasir: S.nama, shift: curShift() || '', items: CART });
+    printStruk(tk, 'dapur');
+    CART.forEach(c => c.sent = c.qty);
+  }
+  Object.assign(h, { nama, waktu: h.waktu || new Date().toISOString(), kasir: S.nama, items: CART.map(c => Object.assign({}, c)), total: cartTot() });
+  save(); CART = []; CASH = 0; HOLD_ID = null; closeModal(); renderCart(); toast('Pesanan disimpan');
+}
+function listPesanan(){
+  const L = holdsOutlet().slice().sort((a, b) => new Date(a.waktu) - new Date(b.waktu));
+  openModal(`<div class="mh"><h3>Pesanan Tersimpan</h3>${xbtn()}</div>
+  ${L.length ? L.map(h => `<div class="hold"><div class="grow" style="min-width:0">
+      <div><b>${esc(h.nama)}</b> <span class="muted" style="font-size:13px">${fT(h.waktu)} · ${esc(h.kasir)}</span></div>
+      <div class="cs">${esc(h.items.map(i => i.qty + '× ' + i.nama).join(', '))}</div><b>${rp(h.total)}</b></div>
+      <button class="icon-btn" onclick="hapusPesanan('${h.id}')">${ic('trash', 18)}</button>
+      <button class="btn pri" onclick="bukaPesanan('${h.id}')">Buka</button></div>`).join('') : empty('save', 'Belum ada pesanan tersimpan')}`);
+}
+function bukaPesanan(id){
+  const h = D.hold.find(x => x.id === id); if (!h) return;
+  const cur = curHold();
+  if (cur && cur.id === id){ closeModal(); return go('kasir') }
+  if (CART.length && !cur) return toast('Simpan atau kosongkan keranjang dulu', 'warn');
+  if (cur && CART.length) Object.assign(cur, { items: CART.map(c => Object.assign({}, c)), total: cartTot() });
+  CART = h.items.map(c => Object.assign({}, c)); CASH = 0; HOLD_ID = id; save();
+  closeModal(); VIEW === 'kasir' ? renderCart() : go('kasir');
+}
+function hapusPesanan(id){
+  confirmBox('Hapus pesanan tersimpan ini?', () => {
+    D.hold = D.hold.filter(x => x.id !== id);
+    if (HOLD_ID === id){ HOLD_ID = null; CART = [] }
+    save(); renderCart(); listPesanan();
+  }, true);
+}
 function cq(i, d){ CART[i].qty += d; if (CART[i].qty < 1) CART.splice(i, 1); renderCart() }
 function editNote(i){
   openModal(`<div class="mh"><h3>${esc(CART[i].nama)}</h3>${xbtn()}</div>
@@ -658,7 +712,10 @@ function quickCash(t){
 function renderCart(){
   const el = $('#cart'); if (!el) return;
   const tot = cartTot(), n = CART.reduce((a, c) => a + c.qty, 0);
-  el.innerHTML = `<div class="ch"><b>Pesanan</b><span class="badge pri">${n}</span><div class="sp"></div>${CART.length ? `<button class="link bad" onclick="CART=[];CASH=0;renderCart()">Kosongkan</button>` : ''}</div>
+  const H = curHold(), nh = holdsOutlet().length;
+  el.innerHTML = `<div class="ch"><b>Pesanan</b><span class="badge pri">${n}</span>${H ? `<span class="badge warn">${esc(H.nama)}</span>` : ''}<div class="sp"></div>
+    ${CART.length ? `<button class="link bad" onclick="CART=[];CASH=0;HOLD_ID=null;renderCart()">${H ? 'Tutup' : 'Kosongkan'}</button>` : ''}
+    <button class="chip ${nh ? 'warn' : 'muted'}" onclick="listPesanan()" title="Pesanan tersimpan">${ic('save', 16)} ${nh}</button></div>
   <div class="clist">${CART.length ? CART.map((c, i) => `<div class="ci">
       <div class="cinfo" onclick="editNote(${i})"><div class="cn">${esc(c.nama)}</div>
         ${extra(c) || c.catatan ? `<div class="cs">${[extra(c), c.catatan ? '“' + c.catatan + '”' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
@@ -673,7 +730,8 @@ function renderCart(){
       <input id="cashIn" class="inp money" inputmode="numeric" placeholder="Uang diterima" value="${fm(CASH)}" oninput="fmtMoney(this)">
       <div class="quick">${quickCash(tot).map(v => `<button onclick="CASH=${v};$('#cashIn').value='${v.toLocaleString('id-ID')}';updKembali()">${v === tot ? 'Pas' : short(v)}</button>`).join('')}</div>
       <div class="kemb"><span>Kembalian</span><b id="kemb">–</b></div></div>` : ''}
-    <button id="payBtn" class="btn pri lg full" onclick="bayar()">Bayar</button>
+    <div class="row" style="flex-wrap:nowrap;gap:8px"><button class="btn lg" onclick="simpanPesanan()" ${CART.length ? '' : 'disabled'}>${ic('save', 18)} Simpan</button>
+    <button id="payBtn" class="btn pri lg grow" onclick="bayar()">Bayar</button></div>
   </div>`;
   const f = $('#fab'); if (f){ f.innerHTML = `<span>${ic('cart', 18)} ${n} item</span><b>${rp(tot)}</b>`; f.style.visibility = n ? 'visible' : 'hidden' }
   updKembali();
@@ -702,8 +760,9 @@ function bayar(){
     id: uid(), no: nomor(o, ses), outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama,
     waktu: new Date().toISOString(), items: CART.map(c => Object.assign({}, c)),
     total: tot, totalHpp: CART.reduce((a, c) => a + c.hpp * c.qty, 0),
-    metode: PAY, diterima: cash, kembali: cash - tot, shift: ses.shift, sid: ses.sid
+    metode: PAY, diterima: cash, kembali: cash - tot, shift: ses.shift, sid: ses.sid, ket: (curHold() || {}).nama || ''
   };
+  if (HOLD_ID){ D.hold = D.hold.filter(h => h.id !== HOLD_ID); HOLD_ID = null }
   D.trx.push(t); enqueue('trx', t); prune(); save();
   CART = []; CASH = 0; renderCart(); struk(t); autoPrint(t); flush();
 }
@@ -762,7 +821,8 @@ function strukHtml(t){
   return `<div class="rc">
     <div class="rc-h"><b>${esc(D.set.nama)}</b><div>${esc(t.outlet || (curOutlet() || {}).nama || '')}</div></div>
     <div class="rc-m"><span>${esc(t.no)}</span><span>${fdtFull(t.waktu)}</span></div>
-    <div class="rc-m"><span>${esc(t.kasir)}</span><span>Shift ${+t.shift || 1}</span></div><hr>
+    <div class="rc-m"><span>${esc(t.kasir)}</span><span>Shift ${+t.shift || 1}</span></div>
+    ${t.ket ? `<div class="rc-m"><span>Pesanan</span><b>${esc(t.ket)}</b></div>` : ''}<hr>
     ${t.items.map(i => `<div class="rc-i"><div>${i.qty}× ${esc(i.nama)}${extra(i) || i.catatan ? `<small>${esc([extra(i), i.catatan ? '"' + i.catatan + '"' : ''].filter(Boolean).join(' · '))}</small>` : ''}</div><span>${rp(i.harga * i.qty)}</span></div>`).join('')}
     <hr><div class="rc-t"><span>Total</span><b>${rp(t.total)}</b></div>
     <div class="rc-m"><span>${esc(t.metode)}</span><span>${rp(t.diterima != null ? t.diterima : t.total)}</span></div>
@@ -864,7 +924,9 @@ function esc_pos(){
 }
 function tiketCust(t){
   const p = esc_pos().init().center().bold(1).size(1, 2).lines(D.set.nama).size(1, 1).bold(0).lines(t.outlet || (curOutlet() || {}).nama || '').left().hr()
-    .line(lr(t.no, fdtFull(t.waktu))).line(lr(t.kasir, 'Shift ' + (+t.shift || 1))).hr();
+    .line(lr(t.no, fdtFull(t.waktu))).line(lr(t.kasir, 'Shift ' + (+t.shift || 1)));
+  if (t.ket) p.line(lr('Pesanan', t.ket));
+  p.hr();
   t.items.forEach(i => {
     p.bold(1).lines(i.nama).bold(0);
     if (extra(i)) p.lines(extra(i), '  ');
@@ -877,7 +939,9 @@ function tiketCust(t){
   return p.hr().center().line('Terima kasih').end().bytes();
 }
 function tiketDapur(t){
-  const p = esc_pos().init().center().bold(1).line('*** DAPUR ***').size(2, 2).line(t.no).size(1, 1).bold(0)
+  const p = esc_pos().init().center().bold(1).line('*** DAPUR ***').size(2, 2).lines(t.ket && t.ket !== t.no ? t.ket : t.no).size(1, 1);
+  if (t.ket && t.ket !== t.no) p.line(t.no);
+  p.bold(0)
     .line(`${fT(t.waktu)}  Shift ${+t.shift || 1}  ${t.kasir}`).left().hr();
   t.items.forEach(i => {
     p.bold(1).size(1, 2).lines(`${i.qty}x ${i.nama}`).size(1, 1).bold(0);
@@ -900,8 +964,12 @@ async function printStruk(t, k){
     await bleWrite(tgt(k), tiket(t, k));
   }catch(e){ toast(e.message || 'Gagal cetak', 'bad'); updPrn() }
 }
+// dapur hanya menerima item yang belum pernah dikirim (pesanan tersimpan)
+const unsentT = t => Object.assign({}, t, { items: t.items.map(i => Object.assign({}, i, { qty: i.qty - (i.sent || 0) })).filter(i => i.qty > 0) });
 async function autoPrint(t){
-  const ks = [PS.autoCust && 'cust', PS.autoDapur && 'dapur'].filter(Boolean);
+  const td = unsentT(t);
+  const ks = [PS.autoCust && 'cust', PS.autoDapur && td.items.length && 'dapur'].filter(Boolean);
+  const tiket = (t0, k) => k === 'dapur' ? tiketDapur(td) : tiketCust(t0);
   if (!ks.length || PS.mode === 'browser' || (PS.mode === 'ble' && !PS.ids.cust)) return;
   if (PS.mode === 'rawbt'){
     const parts = ks.map(k => tiket(t, k)), all = new Uint8Array(parts.reduce((a, x) => a + x.length, 0));
@@ -1006,6 +1074,7 @@ function drawClosing(o, j){
   CL = { r, ses };
   m.innerHTML = `<div class="bar"><h2>Closing</h2><span class="chip pri">Shift ${ses.shift}</span>
     <span class="chip muted">Buka ${fT(ses.openAt)} · ${esc(ses.openBy || '')}</span><span class="chip muted">${r.n} transaksi</span>
+    ${holdsOutlet().length ? `<button class="chip bad" onclick="listPesanan()">${ic('save', 16)} ${holdsOutlet().length} pesanan belum bayar</button>` : ''}
     <div class="sp"></div>${cloud ? `<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span>` : `<span class="badge warn">Perangkat ini</span>`}</div>
   <div class="stats">
     <div class="stat big"><span>Omzet Shift ${ses.shift}</span><b>${rp(r.omzet)}</b></div>
