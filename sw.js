@@ -1,5 +1,5 @@
 /* Service worker: aplikasi tetap bisa dibuka tanpa internet */
-const CACHE = 'kasir-v14';
+const CACHE = 'kasir-v15';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     try {
-      const net = await Promise.race([fetch(e.request), new Promise((_, no) => setTimeout(() => no('timeout'), 4000))]);
+      // cache:'no-cache' → selalu cek versi terbaru ke GitHub (tidak memakai simpanan browser 10 menit)
+      const net = await Promise.race([fetch(e.request.url, { cache: 'no-cache' }), new Promise((_, no) => setTimeout(() => no('timeout'), 4000))]);
       if (net && net.ok) c.put(e.request, net.clone());
       return net;
     } catch (err) {
