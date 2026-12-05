@@ -400,8 +400,12 @@ function doLogin(){
   }
   LOUT = oid; CART = []; CASH = 0; HOLD_ID = null; DSRC = null; RDATE = ''; RSHIFT = 0; RC = {}; showApp();
 }
-function logout(){
+async function logout(force){
   if (CART.length) return confirmBox('Keranjang belum dibayar. Tetap keluar?', () => { CART = []; logout() }, true);
+  if (!force && D.masterDirty && D.set.gasUrl){
+    if (navigator.onLine){ toast('Mengirim perubahan…', 'warn'); await pushMaster(true) }
+    if (D.masterDirty) return confirmBox('Perubahan menu/data belum terkirim ke Sheets (tetap aman di HP ini & terkirim otomatis saat online). Tetap keluar?', () => logout(true));
+  }
   setSes(null); showLogin();
 }
 function connectModal(){
@@ -449,7 +453,11 @@ function renderTop(){
   updSync(); updPrn();
 }
 
-function dirty(){ D.masterDirty = true; save(); renderTop() }
+let pushT = null;
+function dirty(){
+  D.masterDirty = true; save(); renderTop();
+  clearTimeout(pushT); pushT = setTimeout(() => { if (D.set.gasUrl && navigator.onLine) pushMaster(true) }, 800);   // langsung kirim ke Sheets
+}
 
 /* =====================================================
    SHIFT (dibuka/ditutup bersama lewat Sheets)
@@ -523,7 +531,7 @@ function post(body, ms = 25000){
 }
 const getApi = (q, ms) => req(`${D.set.gasUrl}?${q}&key=${encodeURIComponent(D.set.apiKey || '')}`, {}, ms);
 async function flush(){
-  if (D.masterDirty && S && isOwner() && D.set.gasUrl && navigator.onLine) pushMaster(true);
+  if (D.masterDirty && D.set.gasUrl && navigator.onLine) pushMaster(true);
   if (syncing || !D.queue.length || !D.set.gasUrl || !navigator.onLine) return updSync();
   syncing = true; updSync();
   let again = false;
@@ -556,6 +564,11 @@ async function pushMaster(silent){
   pushing = false;
 }
 async function pullMaster(silent){
+  // Jangan pernah menimpa perubahan Owner yang belum terkirim: kirim dulu, baru ambil
+  if (D.masterDirty){
+    await pushMaster(true);
+    if (D.masterDirty){ if (!silent) toast('Ada perubahan di HP ini yang belum terkirim. Coba lagi saat sinyal bagus.', 'warn'); return false }
+  }
   try{
     const r = await fetch(D.set.gasUrl + '?action=master&key=' + encodeURIComponent(D.set.apiKey || ''));
     const j = await r.json();
