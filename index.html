@@ -1,29 +1,1787 @@
-/* Service worker: aplikasi tetap bisa dibuka tanpa internet */
-const CACHE = 'kasir-v14';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#3b6ef5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kasir">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Kasir</title>
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--line:#e7e9ee;--text:#1f2430;--muted:#8a91a0;
+  --pri:#3b6ef5;--pri-soft:#eaf0ff;--ok:#1f9d6a;--ok-soft:#e6f6ef;
+  --warn:#d9890b;--warn-soft:#fff4e0;--bad:#e0474c;--bad-soft:#fdecec;
+  --r:14px;--sh:0 1px 2px rgba(20,30,60,.05),0 4px 16px rgba(20,30,60,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+.sp{flex:1}.muted{color:var(--muted)}.r{text-align:right}.nowrap{white-space:nowrap}.grow{flex:1}
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
-});
-// Online: ambil versi terbaru (maks 4 detik) lalu simpan. Offline: pakai simpanan.
-// Request ke Google Sheets (domain lain) tidak disentuh.
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith((async () => {
-    const c = await caches.open(CACHE);
-    try {
-      const net = await Promise.race([fetch(e.request), new Promise((_, no) => setTimeout(() => no('timeout'), 4000))]);
-      if (net && net.ok) c.put(e.request, net.clone());
-      return net;
-    } catch (err) {
-      return (await c.match(e.request, { ignoreSearch: true }))
-        || (e.request.mode === 'navigate' ? await c.match('./index.html') : Response.error());
+/* ---------- elemen dasar ---------- */
+.inp{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;outline:none;transition:.12s}
+.inp:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+.inp.sm{height:36px;width:auto;padding:0 10px}
+.money{text-align:right;font-weight:700;font-size:16px}
+textarea.lap{font-size:14px;line-height:1.5;min-height:260px;max-height:58vh;white-space:pre-wrap;background:#f8fafc}
+textarea.inp{height:auto;padding:10px 12px;resize:vertical;line-height:1.45}
+.rc-x{text-align:center;white-space:pre-line;font-size:12px}
+.btn{height:42px;padding:0 16px;border-radius:10px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--line);white-space:nowrap;transition:.1s}
+.btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+.btn.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn.lg{height:52px;font-size:16px;border-radius:12px}
+.btn.full{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:active:not(:disabled){transform:scale(.98)}
+.link{color:var(--pri);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.link.bad{color:var(--bad)}
+.seg{display:flex;background:#eef0f4;border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;white-space:nowrap;height:38px;border-radius:9px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg.sm button{height:32px;padding:0 14px;font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#eef0f4;color:var(--muted);white-space:nowrap}
+.badge.ok,.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn,.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.bad,.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.badge.pri,.chip.pri{background:var(--pri-soft);color:var(--pri)}
+.chip{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;height:34px;padding:0 12px;border-radius:99px;background:#f1f2f6;font-size:13px;font-weight:600;white-space:nowrap}
+.chip.muted{color:var(--muted)}
+.icon-btn{width:38px;height:38px;border-radius:10px;display:inline-grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:#f1f2f6;color:var(--text)}
+.card{background:#fff;border-radius:var(--r);box-shadow:var(--sh);border:1px solid var(--line)}
+.pad{padding:18px}
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.bar h2{font-size:20px;margin-right:4px}
+.ct{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 20px;color:#b4bac6;text-align:center}
+.empty p{font-weight:600;color:var(--muted)}
+.empty .btn{color:var(--text)}.empty .btn.pri{color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stack{display:grid;gap:16px;max-width:760px}
+
+/* ---------- login ---------- */
+#login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#eaf0ff,#f7f8fb 60%)}
+.lg-card{width:100%;max-width:360px;background:#fff;border-radius:22px;padding:28px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px}
+.brand{width:54px;height:54px;border-radius:16px;background:var(--pri);color:#fff;display:grid;place-items:center;margin:0 auto 4px}
+.lg-card h1{text-align:center;font-size:20px;margin-bottom:8px}
+.pin{text-align:center;letter-spacing:10px;font-size:22px;font-weight:700}
+.lg-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+.fl{font-size:12px;color:var(--muted);font-weight:600;margin:8px 0 4px;display:flex;align-items:center;gap:8px}
+
+/* ---------- layout ---------- */
+#app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+#nav{width:86px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;flex-shrink:0;overflow-y:auto}
+#nav button{width:70px;padding:10px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--muted)}
+#nav button.on{background:var(--pri-soft);color:var(--pri)}
+.wrap{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+#top{height:62px;display:flex;align-items:center;gap:8px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line);flex-shrink:0}
+main{flex:1;overflow:auto;padding:20px}
+
+/* ---------- kasir ---------- */
+main.kasir{padding:0;overflow:hidden}
+.pos{display:grid;grid-template-columns:1fr 390px;height:100%}
+.pos-l{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.pos-r{border-radius:0;border:0;border-left:1px solid var(--line);box-shadow:none;display:flex;flex-direction:column;min-height:0}
+.srch{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 12px;color:var(--muted)}
+.srch input{border:0;outline:0;height:44px;flex:1;background:none;color:var(--text)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.tabs button{height:36px;padding:0 16px;border-radius:99px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap;color:var(--muted)}
+.tabs button.on{background:var(--text);border-color:var(--text);color:#fff}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pcard{text-align:left;background:hsl(var(--h),70%,97%);border:1px solid hsl(var(--h),45%,90%);border-radius:14px;padding:14px;min-height:108px;display:flex;flex-direction:column;gap:6px;transition:.12s}
+.pcard:hover{transform:translateY(-2px);box-shadow:var(--sh)}
+.pcard:active{transform:scale(.97)}
+.pn{font-weight:700;line-height:1.25}
+.pb{display:flex;gap:4px;flex-wrap:wrap}
+.pp{margin-top:auto;font-weight:800;color:hsl(var(--h),45%,33%)}
+.mini{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,.85);color:var(--muted);border:1px solid var(--line);margin-left:2px;vertical-align:middle}
+.ch{display:flex;align-items:center;gap:8px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.clist{flex:1;overflow:auto;padding:4px 10px}
+.ci{display:flex;align-items:center;gap:8px;padding:10px 6px;border-bottom:1px dashed var(--line)}
+.cinfo{flex:1;min-width:0;cursor:pointer}
+.cn{font-weight:600}
+.cs{font-size:12px;color:var(--muted);margin-top:2px}
+.cp{font-size:13px;font-weight:700;margin-top:3px}
+.qty{display:flex;align-items:center;gap:6px}
+.qty b{min-width:26px;text-align:center;font-size:17px}
+.qb{width:40px;height:40px;border-radius:10px;background:#f1f2f6;display:grid;place-items:center}
+.qty.sm .qb{width:32px;height:32px}
+.cempty{display:flex;flex-direction:column;align-items:center;gap:8px;color:#c3c8d2;padding:60px 0;font-weight:600}
+.cfoot{padding:16px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px;background:#fcfcfd}
+.tot{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.tot b{font-size:28px}
+.cash{display:flex;flex-direction:column;gap:8px}
+.quick{display:flex;gap:6px}
+.quick button{flex:1;height:34px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600}
+.kemb{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.kemb b{font-size:20px;color:var(--ok)}
+.kemb b.bad{color:var(--bad)}
+.fab{display:none}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;background:rgba(20,25,40,.42);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.sheet{background:#fff;border-radius:20px;width:100%;max-width:540px;max-height:90vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:6px;animation:up .18s ease-out}
+.sheet.narrow{max-width:380px}
+@keyframes up{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.mh{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.mh h3,.mh>div:first-child{flex:1}
+.mh h3{font-size:18px}
+.mf{display:flex;gap:10px;margin-top:14px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:600;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.opt small{font-size:11px;color:var(--muted);font-weight:600}
+.opt.on,.opt.chk:has(input:checked){border-color:var(--pri);background:var(--pri-soft);color:var(--pri)}
+.opt.chk{flex-direction:row;align-items:center;cursor:pointer;min-height:38px;padding:6px 12px}
+.opt.chk input{display:none}
+.okmark{width:40px;height:40px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;flex:0 0 auto!important}
+.cf h3{font-size:17px;text-align:center;padding:10px 0;line-height:1.4}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+.f2{grid-column:1/-1}
+.vrow{display:grid;grid-template-columns:1.4fr 1fr 1fr 38px;gap:6px;margin-bottom:6px}
+.tog{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:10px;cursor:pointer;width:max-content}
+.tog input{display:none}
+.tog span{width:42px;height:24px;border-radius:99px;background:#dfe2e8;position:relative;transition:.15s}
+.tog span:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tog input:checked+span{background:var(--pri)}
+.tog input:checked+span:after{left:21px}
+
+/* ---------- struk ---------- */
+.rc{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#fafbfc;border:1px dashed #d5d9e0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.rc hr{border:0;border-top:1px dashed #c9ced8;margin:6px 0}
+.rc-h{text-align:center;margin-bottom:6px}
+.rc-m,.rc-i,.rc-t{display:flex;justify-content:space-between;gap:10px}
+.rc-i small{color:var(--muted);display:block}
+.rc-t b{font-size:16px}
+.rc-f{text-align:center;margin-top:8px;color:var(--muted)}
+#struk{display:none}
+
+/* ---------- stok ---------- */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.sgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.scard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.scard.warn{border-color:#f5cf8b}.scard.bad{border-color:#f3aeb0}
+.scard .sh{display:flex;align-items:center;gap:6px}
+.sq{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.sq>div,.sq>label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.sq>div b{font-size:18px;color:var(--text);height:44px;display:flex;align-items:center}
+.sq .inp{text-align:right;font-weight:700;font-size:16px}
+.inp.err{border-color:var(--bad);background:var(--bad-soft)}
+.sf{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;color:var(--muted)}
+.sf b{color:var(--text)}.sf .big{font-size:20px}
+.warnbox{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:var(--warn-soft);border:1px solid #f5cf8b;margin-bottom:16px;font-weight:600}
+.stile{min-height:96px;border-radius:14px;border:2px solid var(--line);background:#fff;padding:14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;font-size:15px;gap:8px;transition:.1s}
+.stile:active{transform:scale(.97)}
+.stile.warn{border-color:#f5cf8b;background:var(--warn-soft)}
+.stile.bad{border-color:#f3aeb0;background:var(--bad-soft)}
+
+/* ---------- angka ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:4px}
+.stat span{font-size:12px;color:var(--muted);font-weight:600}
+.stat b{font-size:22px}
+.stat.big{background:var(--pri);color:#fff;border-color:var(--pri)}
+.stat.big span{color:rgba(255,255,255,.8)}
+.stat.big b{font-size:26px}
+.grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:16px}
+.frow{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.frow label{width:110px;font-weight:600;flex-shrink:0}
+.sel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+#selV{font-size:36px}
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:12px;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+.tbl th.r{text-align:right}
+.tbl td{padding:11px 14px;border-bottom:1px solid #f1f2f5;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.off{opacity:.45}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-bottom:16px}
+.oc .oh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.oc .big{font-size:24px;font-weight:800;margin:8px 0 4px}
+.kv{display:flex;gap:12px;color:var(--muted);font-size:13px;margin-bottom:10px;flex-wrap:wrap}
+.tb{display:grid;grid-template-columns:minmax(90px,160px) 1fr 44px;gap:10px;align-items:center;padding:6px 0}
+.tbar{height:10px;background:#eef0f4;border-radius:99px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.qadd{display:flex;gap:8px;margin-bottom:14px}
+.qadd .inp{flex:1}
+
+.prow{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.note{font-size:13px;color:var(--muted);padding:6px 0}
+.hold{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hold:last-child{border-bottom:0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,90px);background:var(--text);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.2s;z-index:99;pointer-events:none;max-width:90vw}
+#toast.show{transform:translate(-50%,0);opacity:1}
+#toast.bad{background:var(--bad)}#toast.warn{background:var(--warn)}
+
+/* ---------- responsif ---------- */
+@media(max-width:980px){
+  main.kasir{overflow:auto}
+  .pos{grid-template-columns:1fr;height:auto}
+  .pos-r{border-left:0;border-top:1px solid var(--line)}
+  .fab{display:flex;position:sticky;bottom:12px;margin:0 18px 12px;z-index:5;justify-content:space-between}
+}
+@media(max-width:760px){
+  #app{flex-direction:column-reverse}
+  #nav{width:100%;flex-direction:row;height:66px;border-right:0;border-top:1px solid var(--line);padding:4px;overflow-x:auto}
+  #nav button{width:auto;min-width:62px;flex:1;padding:8px 0}
+  #top{padding:0 12px;height:56px}
+  #top{gap:6px;padding:0 10px}
+  #top .who,#top .tx{display:none}
+  #top .chip{padding:0 10px}
+  #top select{max-width:120px}
+  main{padding:14px}
+  .grid2{grid-template-columns:1fr}
+  #toast{bottom:84px}
+  .modal{align-items:flex-end;padding:0}
+  .sheet{border-radius:20px 20px 0 0;max-height:92vh}
+  .fgrid{grid-template-columns:1fr}
+}
+@media print{
+  @page{margin:0}
+  body>*:not(#struk){display:none!important}
+  #struk{display:block;width:58mm;padding:3mm;font-size:11px}
+  #struk .rc{border:0;background:none;padding:0;font-size:11px}
+}
+</style>
+</head>
+<body>
+
+<div id="login" class="hide"></div>
+<div id="app" class="hide">
+  <nav id="nav"></nav>
+  <div class="wrap">
+    <header id="top"></header>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="modal" class="modal hide"><div class="sheet" id="mbox"></div></div>
+<div id="toast"></div>
+<div id="struk"></div>
+
+<script>
+/* =====================================================
+   KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
+   ===================================================== */
+const K = 'posmo_v1';
+const APP_V = '15';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const DEF = {
+  outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
+  stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {},
+  masterDirty: false,
+  set: { nama: 'Kasir', ownerPin: '1234', gasUrl: '', apiKey: '', header: '', footer: 'Terima kasih', showOutlet: true }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let D = load();
+function load(){
+  let d; try{ d = JSON.parse(localStorage.getItem(K)) }catch(e){}
+  d = Object.assign(clone(DEF), d || {});
+  d.set = Object.assign({}, DEF.set, d.set || {});
+  if (!d.devId) d.devId = Math.random().toString(36).slice(2, 4).toUpperCase();
+  return d;
+}
+function save(){
+  try{ localStorage.setItem(K, JSON.stringify(D)) }
+  catch(e){ prune(30); localStorage.setItem(K, JSON.stringify(D)) }
+}
+
+/* ---------- util ---------- */
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => +String(v ?? '').replace(/\D/g, '') || 0;
+const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
+const fm = v => +v ? (+v).toLocaleString('id-ID') : '';
+const pct = x => ((x || 0) * 100).toFixed(1) + '%';
+const z = n => String(n).padStart(2, '0');
+const dkey = d => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+const today = () => dkey(new Date());
+const fT = d => { d = new Date(d); return z(d.getHours()) + ':' + z(d.getMinutes()) };
+const fdt = d => { d = new Date(d); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + fT(d) };
+const hue = s => { let h = 210; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h };
+const short = v => v >= 1000 ? (v / 1000).toLocaleString('id-ID') + 'rb' : v;
+const STATC = { Pas: 'ok', Lebih: 'warn', Kurang: 'bad' };
+
+const I = {
+  cart:'<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/>',
+  box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>',
+  tag:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  layers:'<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>',
+  store:'<path d="M3 9l1.5-5h15L21 9M3 9h18v1.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8"/>',
+  sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  x:'<path d="M18 6L6 18M6 6l12 12"/>', check:'<path d="M20 6L9 17l-5-5"/>',
+  cloud:'<path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19z"/>',
+  print:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  up:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', down:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  save:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'
+};
+const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+const empty = (i, t, a = '') => `<div class="empty">${ic(i, 44)}<p>${t}</p>${a}</div>`;
+
+/* ---------- sesi ---------- */
+let S = null; try{ S = JSON.parse(localStorage.getItem(K + '_ses')) }catch(e){}
+function setSes(s){ S = s; s ? localStorage.setItem(K + '_ses', JSON.stringify(s)) : localStorage.removeItem(K + '_ses') }
+const isOwner = () => S && S.role === 'owner';
+const outletById = id => D.outlets.find(o => o.id === id);
+const curOutlet = () => S && outletById(S.outletId);
+let VIEW = 'kasir', CART = [], PAY = 'Tunai', CASH = 0, CAT = 'Semua', Q = '', PTAB = 'menu', DASHDATE = today(), DSRC = null;
+let LROLE = 'karyawan', LOUT = localStorage.getItem(K + '_lout') || '', LSHIFT = 0, RDATE = '', RSHIFT = 0, RLIST = [], RC = {}, CUR = null;
+
+/* ---------- toast & modal ---------- */
+function toast(t, c = 'ok'){ const el = $('#toast'); el.textContent = t; el.className = 'show ' + c; clearTimeout(el._t); el._t = setTimeout(() => el.className = '', 2300) }
+function openModal(h, cls = ''){ $('#mbox').className = 'sheet ' + cls; $('#mbox').innerHTML = h; $('#modal').classList.remove('hide') }
+function closeModal(){ $('#modal').classList.add('hide'); $('#mbox').innerHTML = '' }
+const xbtn = () => `<button class="icon-btn" onclick="closeModal()">${ic('x')}</button>`;
+function confirmBox(msg, yes, danger){
+  openModal(`<div class="cf"><h3>${msg}</h3><div class="mf"><button class="btn grow" onclick="closeModal()">Batal</button><button class="btn ${danger ? 'danger' : 'pri'} grow" id="cfy">Ya</button></div></div>`, 'narrow');
+  $('#cfy').onclick = () => { closeModal(); yes() };
+}
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal() });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeModal() });
+function fmtMoney(el){ const v = num(el.value); el.value = v ? v.toLocaleString('id-ID') : ''; if (el.id === 'cashIn'){ CASH = v; updKembali() } }
+
+/* =====================================================
+   LOGIN
+   ===================================================== */
+// Saran shift di halaman login: ikut shift yang sedang buka, atau Shift 2 bila Shift 1 hari ini sudah ditutup
+function sugShift(oid){
+  const x = D.sesi[oid];
+  if (x && x.status === 'open') return x.shift;
+  if (x && x.status === 'closed' && x.date === today() && x.shift === 1) return 2;
+  return 1;
+}
+const namaOutlet = oid => D.users.filter(u => u.outletId === oid).map(u => `<option value="${esc(u.nama)}">`).join('');
+function loutChange(){
+  const oid = $('#lout').value; LOUT = oid;
+  if ($('#lnamaL')) $('#lnamaL').innerHTML = namaOutlet(oid);
+  if (LROLE === 'karyawan'){ LSHIFT = sugShift(oid); document.querySelectorAll('#lshift button').forEach(b => b.classList.toggle('on', +b.dataset.s === LSHIFT)) }
+}
+function showLogin(){
+  $('#app').classList.add('hide');
+  const L = $('#login'); L.classList.remove('hide');
+  if (!D.outlets.some(o => o.id === LOUT)) LOUT = (D.outlets[0] && D.outlets[0].id) || '';
+  const kry = LROLE === 'karyawan';
+  if (kry && !LSHIFT) LSHIFT = sugShift(LOUT);
+  const opts = D.outlets.map(o => `<option value="${o.id}" ${o.id === LOUT ? 'selected' : ''}>${esc(o.nama)}</option>`).join('');
+  L.innerHTML = `<div class="lg-card">
+    <div class="brand">${ic('cart', 26)}</div>
+    <h1>${esc(D.set.nama || 'Kasir')}</h1>
+    <div class="seg">
+      <button class="${kry ? 'on' : ''}" onclick="LROLE='karyawan';LSHIFT=0;showLogin()">Karyawan</button>
+      <button class="${!kry ? 'on' : ''}" onclick="LROLE='owner';showLogin()">Owner</button>
+    </div>
+    <label class="fl">Outlet</label>
+    <select id="lout" class="inp" onchange="loutChange()">${!kry ? '<option value="">Semua outlet</option>' : ''}${opts || (kry ? '<option value="">Belum ada outlet</option>' : '')}</select>
+    ${kry ? `<label class="fl">Nama</label>
+    <input id="lnama" class="inp" list="lnamaL" autocomplete="off" placeholder="Nama Anda" value="${esc(localStorage.getItem(K + '_lnama') || '')}" onkeydown="if(event.key==='Enter')$('#lpin').focus()">
+    <datalist id="lnamaL">${namaOutlet(LOUT)}</datalist>` : ''}
+    <label class="fl">${kry ? 'Password' : 'PIN Owner'}</label>
+    <input id="lpin" class="inp pin" type="password" maxlength="20" placeholder="••••" onkeydown="if(event.key==='Enter')doLogin()">
+    ${kry ? `<label class="fl">Shift</label>
+    <div class="seg" id="lshift">${[1, 2].map(n => `<button data-s="${n}" class="${LSHIFT === n ? 'on' : ''}" onclick="LSHIFT=${n};document.querySelectorAll('#lshift button').forEach(b=>b.classList.toggle('on',+b.dataset.s===LSHIFT))">Shift ${n}</button>`).join('')}</div>` : ''}
+    <button class="btn pri lg full" style="margin-top:10px" onclick="doLogin()">Masuk</button>
+    <div class="lg-foot">
+      ${!kry && D.set.ownerPin === '1234' ? '<span class="badge pri">PIN awal 1234</span>' : '<span></span>'}
+      <button class="link" onclick="connectModal()">${ic('cloud', 16)} ${D.set.gasUrl ? 'Sinkron data' : 'Hubungkan Sheets'}</button>
+    </div>
+    <button class="btn full inst ${INSTALL ? '' : 'hide'}" onclick="pasang()">${ic('down', 18)} Pasang Aplikasi</button>
+    <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">Versi ${APP_V}</div>
+  </div>`;
+  setTimeout(() => { const f = kry && !$('#lnama').value ? $('#lnama') : $('#lpin'); f && f.focus() }, 60);
+}
+function doLogin(){
+  const oid = $('#lout').value, pin = $('#lpin').value.trim();
+  if (LROLE === 'owner'){
+    if (pin !== String(D.set.ownerPin)){ $('#lpin').value = ''; return toast('PIN salah', 'bad') }
+    setSes({ role: 'owner', nama: 'Owner', outletId: oid || (D.outlets[0] && D.outlets[0].id) || '' });
+    VIEW = 'dash';
+  } else {
+    if (!oid) return toast('Belum ada outlet', 'bad');
+    const nama = $('#lnama').value.trim();
+    if (!nama){ $('#lnama').focus(); return toast('Isi nama Anda', 'bad') }
+    if (!pin){ $('#lpin').focus(); return toast('Isi password', 'bad') }
+    if (!LSHIFT) return toast('Pilih shift', 'bad');
+    const u = D.users.find(u => u.outletId === oid && u.nama.trim().toLowerCase() === nama.toLowerCase());
+    if (!u){ $('#lnama').focus(); return toast('Nama tidak terdaftar di outlet ini', 'bad') }
+    if (String(u.pin) !== pin){ $('#lpin').value = ''; $('#lpin').focus(); return toast('Password salah', 'bad') }
+    setSes({ role: 'karyawan', nama: u.nama, outletId: oid, userId: u.id });
+    localStorage.setItem(K + '_lnama', u.nama);
+    VIEW = 'kasir';
+    if (D.set.gasUrl) pullMaster(true);
+  }
+  localStorage.setItem(K + '_lout', oid);
+  LOUT = oid; CART = []; CASH = 0; HOLD_ID = null; DSRC = null; RDATE = ''; RSHIFT = 0; RC = {}; showApp();
+  if (LROLE === 'karyawan') masukShift(LSHIFT);
+}
+// Setelah login karyawan: gabung ke shift yang dipilih, atau buka otomatis
+async function masukShift(n){
+  const o = curOutlet(); if (!o) return;
+  if (D.set.gasUrl && navigator.onLine) await Promise.race([fetchShift(o), sleep(4000)]);
+  lastSF = Date.now();
+  const cur = curSesi();
+  if (cur){
+    renderTop();
+    if (cur.shift === n){ toast(`Masuk Shift ${n}`); return go('kasir') }
+    toast(`Shift ${cur.shift} belum ditutup. Tutup dulu di Closing.`, 'warn'); return go('closing');
+  }
+  const base = `${o.no}-${today()}-S${n}`, last = D.sesi[o.id];
+  const sids = [...(D.closedSids[o.id] || []), ...D.closing.map(c => c.sid), last && last.status === 'closed' ? last.sid : ''];
+  if (sids.some(x => x && (x === base || String(x).indexOf(base + '-') === 0)))
+    return confirmBox(`Shift ${n} hari ini sudah ditutup.<br>Buka Shift ${n} lagi?`, () => bukaShift(n));
+  bukaShift(n);
+}
+async function logout(force){
+  if (CART.length) return confirmBox('Keranjang belum dibayar. Tetap keluar?', () => { CART = []; logout() }, true);
+  if (!force && D.masterDirty && D.set.gasUrl){
+    if (navigator.onLine){ toast('Mengirim perubahan…', 'warn'); await pushMaster(true) }
+    if (D.masterDirty) return confirmBox('Perubahan menu/data belum terkirim ke Sheets (tetap aman di HP ini & terkirim otomatis saat online). Tetap keluar?', () => logout(true));
+  }
+  setSes(null); LSHIFT = 0; showLogin();
+}
+function connectModal(){
+  openModal(`<div class="mh"><h3>Hubungkan Sheets</h3>${xbtn()}</div>
+    <label class="fl">URL Web App</label><input id="cUrl" class="inp" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(D.set.gasUrl)}">
+    <label class="fl">Kunci API (opsional)</label><input id="cKey" class="inp" value="${esc(D.set.apiKey)}">
+    <div class="mf"><button class="btn pri lg grow" onclick="doConnect()">${ic('down', 18)} Ambil Data</button></div>`, 'narrow');
+}
+async function doConnect(){
+  const u = $('#cUrl').value.trim(); if (!/^https:\/\//.test(u)) return toast('URL tidak valid', 'bad');
+  D.set.gasUrl = u; D.set.apiKey = $('#cKey').value.trim(); save();
+  toast('Mengambil…', 'warn');
+  if (await pullMaster()) closeModal();
+}
+
+/* =====================================================
+   SHELL: NAV & TOPBAR
+   ===================================================== */
+const NAV_OWNER = [['dash','grid','Pantau'],['kasir','cart','Kasir'],['riwayat','clock','Riwayat'],['stok','box','Stok'],['closing','wallet','Closing'],['produk','tag','Produk'],['bahan','layers','Bahan'],['outlet','store','Outlet'],['set','sheet','Sheets']];
+const NAV_KRY = [['kasir','cart','Kasir'],['riwayat','clock','Riwayat'],['stok','box','Stok'],['closing','wallet','Closing']];
+function showApp(){ $('#login').classList.add('hide'); $('#app').classList.remove('hide'); renderTop(); go(VIEW) }
+function renderNav(){
+  $('#nav').innerHTML = (isOwner() ? NAV_OWNER : NAV_KRY).map(([v, i, l]) =>
+    `<button class="${VIEW === v ? 'on' : ''}" onclick="go('${v}')">${ic(i, 22)}<span>${l}</span></button>`).join('');
+}
+function go(v){
+  if (!isOwner() && !['kasir','riwayat','stok','closing'].includes(v)) v = 'kasir';
+  VIEW = v; renderNav();
+  $('#main').className = v === 'kasir' ? 'kasir' : '';
+  $('#main').scrollTop = 0;
+  if (v === 'kasir') syncSesi();
+  ({ dash: vDash, kasir: vKasir, riwayat: vRiwayat, stok: vStok, closing: vClosing, produk: vProduk, bahan: vBahan, outlet: vOutlet, set: vSet })[v]();
+}
+function renderTop(){
+  const o = curOutlet();
+  const sel = isOwner() && D.outlets.length
+    ? `<select class="inp sm" onchange="S.outletId=this.value;setSes(S);CART=[];go(VIEW)">${D.outlets.map(x => `<option value="${x.id}" ${x.id === S.outletId ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>`
+    : `<span class="chip">${ic('store', 16)} ${esc(o ? o.nama : '—')}</span>`;
+  $('#top').innerHTML = `${sel}<span class="chip muted who">${ic('user', 16)} ${esc(S.nama)}</span>
+    ${curSesi() ? `<button class="chip pri" onclick="go('closing')">${ic('clock', 16)}<span class="tx">Shift</span> ${curSesi().shift}</button>` : `<button class="chip bad" onclick="go('kasir')">${ic('clock', 16)}<span class="tx">Shift tutup</span></button>`}<div class="sp"></div>
+    <button id="prnChip" class="chip" onclick="printerModal()"></button>
+    ${isOwner() && D.masterDirty && D.set.gasUrl ? `<button class="chip pri" onclick="pushMaster()">${ic('up', 16)}<span class="tx">Kirim master</span></button>` : ''}
+    <button id="sync" class="chip" onclick="flush()"></button>
+    <button class="icon-btn" title="Keluar" onclick="logout()">${ic('out')}</button>`;
+  updSync(); updPrn();
+}
+
+let pushT = null;
+function dirty(){
+  D.masterDirty = true; save(); renderTop();
+  clearTimeout(pushT); pushT = setTimeout(() => { if (D.set.gasUrl && navigator.onLine) pushMaster(true) }, 800);   // langsung kirim ke Sheets
+}
+
+/* =====================================================
+   SHIFT (dibuka/ditutup bersama lewat Sheets)
+   ===================================================== */
+const curSesi = () => { const x = S && D.sesi[S.outletId]; return x && x.status === 'open' ? x : null };
+const curShift = () => (curSesi() || {}).shift || 0;
+async function fetchShift(o){
+  if (!D.set.gasUrl || !online()) return null;
+  try{
+    const j = await getApi(`action=shift&outletNo=${o.no}&outlet=${encodeURIComponent(o.nama)}&dev=${D.devId}`, 10000);
+    if (!j.ok) return null;
+    if (j.dev) D.devCode[o.id] = j.dev;
+    D.closedSids[o.id] = (j.closings || []).map(c => c.sid).filter(Boolean);
+    if (j.stok) mergeStok(o, j.stok);
+    const loc = D.sesi[o.id];
+    if (loc && loc.pending){ if (j.sesi && j.sesi.sid === loc.sid) D.sesi[o.id] = j.sesi }
+    else D.sesi[o.id] = j.sesi || null;
+    save(); return j;
+  }catch(e){ return null }
+}
+let lastSF = 0;
+async function syncSesi(){
+  const o = curOutlet(); if (!o || Date.now() - lastSF < 15000) return;
+  lastSF = Date.now();
+  const before = JSON.stringify(D.sesi[o.id] || null);
+  if (await fetchShift(o) && JSON.stringify(D.sesi[o.id] || null) !== before){
+    renderTop(); if (VIEW === 'kasir' && $('#modal').classList.contains('hide')) vKasir();
+  }
+}
+function noShift(){
+  const last = D.sesi[S.outletId];
+  const next = last && last.date === today() && last.shift === 1 ? 2 : 1;
+  return `<div class="empty">${ic('clock', 44)}<p>Belum ada shift yang buka</p>
+    <div class="row" style="justify-content:center">${[1, 2].map(n => `<button class="btn lg ${n === next ? 'pri' : ''}" onclick="bukaShift(${n})">Buka Shift ${n}</button>`).join('')}</div></div>`;
+}
+function bukaShift(n){
+  const o = curOutlet(), date = today(), base = `${o.no}-${date}-S${n}`;
+  const last = D.sesi[o.id];
+  const used = new Set([...D.closing.map(c => c.sid), ...(D.closedSids[o.id] || []), last && last.status === 'closed' ? last.sid : null]);
+  let sid = base, k = 1; while (used.has(sid)) sid = base + '-' + (++k);   // ID sama di semua HP → otomatis tergabung
+  const ses = { id: uid(), sid, outletId: o.id, outletNo: o.no, outlet: o.nama, shift: n, date, status: 'open', openBy: S.nama, openAt: new Date().toISOString(), pending: 1 };
+  D.sesi[o.id] = ses; enqueue('buka', ses); save();
+  toast(`Shift ${n} dibuka`); renderTop(); go('kasir'); flush();
+}
+
+/* =====================================================
+   SINKRON KE GOOGLE SHEETS (antrean offline)
+   ===================================================== */
+let syncing = false, NETBAD = 0;
+const online = () => navigator.onLine;                                 // proses di belakang layar tidak pernah menahan kasir
+const netFail = () => { NETBAD = Date.now() + 15000; updSync() };
+const netOk = () => { if (NETBAD){ NETBAD = 0; updSync() } };
+async function req(url, opt = {}, ms = 15000){
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+  try{ const r = await fetch(url, Object.assign({ signal: ac.signal }, opt)); const j = await r.json(); netOk(); return j }
+  catch(e){ netFail(); throw e }
+  finally{ clearTimeout(tm) }
+}
+function enqueue(type, data){ D.queue.push({ id: data.id || uid(), type, data }); save(); updSync() }
+function updSync(){
+  const b = $('#sync'); if (!b) return;
+  const n = D.queue.length; let c = 'ok', t = 'Sinkron';
+  if (!D.set.gasUrl){ c = 'muted'; t = n ? `Lokal · ${n}` : 'Lokal' }
+  else if (!navigator.onLine || Date.now() < NETBAD){ c = 'warn'; t = n ? `Offline · ${n}` : 'Offline' }
+  else if (syncing){ c = 'pri'; t = 'Mengirim…' }
+  else if (n){ c = 'warn'; t = `${n} antre` }
+  b.className = 'chip ' + c; b.innerHTML = ic('cloud', 16) + '<span class="tx">' + t + '</span>';
+}
+function post(body, ms = 25000){
+  return req(D.set.gasUrl, { method: 'POST', body: JSON.stringify(Object.assign({ key: D.set.apiKey }, body)) }, ms);
+}
+const getApi = (q, ms) => req(`${D.set.gasUrl}?${q}&key=${encodeURIComponent(D.set.apiKey || '')}`, {}, ms);
+async function flush(){
+  if (D.masterDirty && D.set.gasUrl && navigator.onLine) pushMaster(true);
+  if (syncing || !D.queue.length || !D.set.gasUrl || !navigator.onLine) return updSync();
+  syncing = true; updSync();
+  let again = false;
+  try{
+    const batch = D.queue.slice(0, 25);
+    const j = await post({ action: 'batch', items: batch });
+    if (j.ok){
+      const done = new Set(j.done || batch.map(b => b.id));
+      D.queue = D.queue.filter(q => !done.has(q.id));
+      D.trx.forEach(t => { if (done.has(t.id)) t.synced = 1 });
+      if (j.info) Object.assign(D.waInfo, j.info);
+      batch.filter(q => q.type === 'buka' && done.has(q.id)).forEach(q => { const x = D.sesi[q.data.outletId]; if (x && x.sid === q.data.sid) delete x.pending });
+      save(); again = D.queue.length > 0;
+      if (!again && S && VIEW === 'kasir'){ lastSF = 0; syncSesi() }
     }
-  })());
-});
+  }catch(e){}
+  syncing = false; updSync();
+  if (again) setTimeout(flush, 400);
+}
+function masterObj(){ return { outlets: D.outlets, users: D.users, produk: D.produk, topping: D.topping, grup: D.grup, grupV: D.grupV, bahan: D.bahan, set: { nama: D.set.nama, ownerPin: D.set.ownerPin, header: D.set.header, footer: D.set.footer, showOutlet: D.set.showOutlet }, v: Date.now() } }
+let pushing = false;
+// Kirim master dengan pengaman: Sheets menolak bila datanya lebih baru dari yang terakhir diambil perangkat ini
+let conflictWarned = false;
+async function pushMaster(silent, force){
+  if (!D.set.gasUrl) return silent || toast('Isi URL Sheets dulu', 'warn');
+  if (pushing) return; pushing = true;
+  try{
+    const j = await post({ action: 'saveMaster', master: masterObj(), base: D.masterBase || 0, force: !!force });
+    if (!j.ok && j.err === 'conflict'){
+      pushing = false;
+      if (silent){ if (!conflictWarned){ conflictWarned = true; toast('Data menu di Sheets berbeda dengan perangkat ini. Buka menu Sheets untuk memilih.', 'warn') } return }
+      return confirmBox(`Data menu/bahan di Sheets <b>berbeda</b> dengan perangkat ini.<br><br>Timpa Sheets dengan data <b>perangkat ini</b> (${D.produk.length} menu, ${D.bahan.length} bahan)?<br><span class="muted" style="font-size:13px">Pilih Batal lalu "Ambil master" bila data yang benar ada di Sheets.</span>`, () => pushMaster(false, true), true);
+    }
+    if (!j.ok) throw new Error(j.err);
+    D.masterDirty = false; D.masterBase = j.v || Date.now(); conflictWarned = false; save(); renderTop(); silent || toast('Master terkirim');
+  }catch(e){ silent || toast(navigator.onLine ? 'Gagal: ' + (e.message || e) : 'Offline · terkirim otomatis nanti', 'warn') }
+  pushing = false;
+}
+async function pullMaster(silent, force){
+  // Jangan pernah menimpa perubahan Owner yang belum terkirim: kirim dulu, baru ambil
+  if (D.masterDirty && !force){
+    await pushMaster(true);
+    if (D.masterDirty){
+      if (silent) return false;
+      confirmBox(`Perangkat ini punya perubahan menu/bahan yang <b>belum terkirim</b>.<br><br>Ambil data dari Sheets dan <b>buang</b> perubahan di perangkat ini?`, () => pullMaster(false, true), true);
+      return false;
+    }
+  }
+  try{
+    const r = await fetch(D.set.gasUrl + '?action=master&key=' + encodeURIComponent(D.set.apiKey || ''));
+    const j = await r.json();
+    if (!j.ok || !j.master) throw new Error(j.err || 'Master belum ada');
+    const m = j.master;
+    ['outlets','users','produk','topping','grup','bahan'].forEach(k => D[k] = m[k] || []);
+    D.grupV = m.grupV || 0; migrateGrup(); D.masterBase = +m.v || 0;
+    Object.assign(D.set, m.set || {});
+    D.masterDirty = false; save();
+    if (!silent) toast('Data diperbarui');
+    if (S && !$('#app').classList.contains('hide')){ renderTop(); if (VIEW === 'kasir') vKasir() } else showLogin();
+    return true;
+  }catch(e){ if (!silent) toast('Gagal: ' + (e.message || e), 'bad'); return false }
+}
+function prune(days = 60){
+  const lim = Date.now() - days * 864e5;
+  const keep = x => new Date(x.waktu).getTime() > lim;
+  D.trx = D.trx.filter(t => keep(t) || !t.synced);
+  D.closing = D.closing.filter(keep);
+  D.stokLog = D.stokLog.filter(keep);
+}
+
+/* =====================================================
+   KASIR
+   ===================================================== */
+const prodOutlet = () => D.produk.filter(p => p.aktif !== false && (!(p.outlets || []).length || p.outlets.includes(S.outletId)));
+const cartTot = () => CART.reduce((a, c) => a + c.harga * c.qty, 0);
+const noOutlet = () => empty('store', 'Belum ada outlet', isOwner() ? `<button class="btn pri" onclick="go('outlet')">${ic('plus', 18)} Tambah Outlet</button>` : '');
+
+function vKasir(){
+  const m = $('#main');
+  if (!curOutlet()) return m.innerHTML = noOutlet();
+  if (!curSesi()) return m.innerHTML = `<div style="padding:18px">${noShift()}</div>`;
+  const cats = ['Semua', ...new Set(prodOutlet().map(p => p.kategori || 'Lainnya'))];
+  if (!cats.includes(CAT)) CAT = 'Semua';
+  m.innerHTML = `<div class="pos">
+    <section class="pos-l">
+      <div class="srch">${ic('search', 18)}<input id="q" placeholder="Cari menu" value="${esc(Q)}" oninput="Q=this.value;renderGrid()"></div>
+      <div class="tabs" id="cats">${cats.map(c => `<button class="${c === CAT ? 'on' : ''}" data-c="${esc(c)}" onclick="CAT=this.dataset.c;document.querySelectorAll('#cats button').forEach(b=>b.classList.toggle('on',b.dataset.c===CAT));renderGrid()">${esc(c)}</button>`).join('')}</div>
+      <div class="pgrid" id="pgrid"></div>
+    </section>
+    <aside class="pos-r card" id="cart"></aside>
+  </div>
+  <button class="btn pri lg fab" id="fab" onclick="$('#cart').scrollIntoView({behavior:'smooth'})"></button>`;
+  renderGrid(); renderCart();
+}
+function renderGrid(){
+  const g = $('#pgrid'); if (!g) return;
+  const q = Q.toLowerCase().trim();
+  const list = prodOutlet().filter(p => (CAT === 'Semua' || (p.kategori || 'Lainnya') === CAT) && (!q || p.nama.toLowerCase().includes(q)));
+  g.innerHTML = list.length ? list.map(p => `<button class="pcard" style="--h:${hue(p.kategori || '')}" onclick="pick('${p.id}')">
+      <div class="pn">${esc(p.nama)}</div>
+      <div class="pb">${grupOf(p).map(g => `<span class="mini">${esc(g.nama)}</span>`).join('')}</div>
+      <div class="pp">${rp(p.harga)}</div></button>`).join('')
+    : `<div style="grid-column:1/-1">${empty('tag', D.produk.length ? 'Tidak ditemukan' : 'Belum ada menu', isOwner() && !D.produk.length ? `<button class="btn pri" onclick="go('produk')">${ic('plus', 18)} Tambah Menu</button>` : '')}</div>`;
+}
+
+/* ---------- GRUP PILIHAN (dipakai ulang di banyak menu) ---------- */
+const JENIS = [['varian', 'Varian'], ['topping', 'Topping'], ['request', 'Request']];
+const grupOf = p => (p.grup || []).map(id => D.grup.find(g => g.id === id)).filter(g => g && (g.opsi || []).length);
+// Ubah data lama (varian/request per menu + daftar topping) menjadi grup pilihan — sekali saja
+function migrateGrup(){
+  if (D.grupV) return;
+  D.grup = D.grup || [];
+  const sig = (j, w, m, o) => JSON.stringify([j, !!w, m !== false, o.map(x => [x.nama, +x.harga || 0, +x.hpp || 0])]);
+  const find = (jenis, nama, w, m, opsi) => {
+    const k = sig(jenis, w, m, opsi);
+    let g = D.grup.find(g => sig(g.jenis, g.wajib, g.multi, g.opsi) === k);
+    if (!g){
+      const n = D.grup.filter(x => x.nama === nama || x.nama.startsWith(nama + ' ')).length;
+      g = { id: uid(), nama: n ? nama + ' ' + (n + 1) : nama, jenis, wajib: !!w, multi: m !== false, opsi: opsi.map(o => ({ nama: o.nama, harga: +o.harga || 0, hpp: +o.hpp || 0 })) };
+      D.grup.push(g);
+    }
+    return g.id;
+  };
+  const topId = (D.topping || []).length ? find('topping', 'Topping', false, true, D.topping) : null;
+  D.produk.forEach(p => {
+    if (p.grup) return;
+    p.grup = [];
+    if ((p.varian || []).length) p.grup.push(find('varian', 'Varian', p.varianWajib, p.varianMulti, p.varian));
+    if (p.topping && topId) p.grup.push(topId);
+    if ((p.request || []).length) p.grup.push(find('request', 'Request', false, true, p.request));
+    ['varian', 'request', 'topping', 'varianWajib', 'varianMulti'].forEach(k => delete p[k]);
+  });
+  D.grupV = 1; save();
+}
+
+let M = {};
+const opsional = ' <span class="muted" style="font-weight:500">· opsional</span>';
+function pick(id){
+  const p = D.produk.find(x => x.id === id); if (!p) return;
+  const gs = grupOf(p);
+  if (!gs.length) return addCart(p, [], '', 1);
+  M = { p, gs, sel: gs.map(g => new Set(g.wajib ? [0] : [])), qty: 1 };
+  openModal(`<div class="mh"><div><h3>${esc(p.nama)}</h3><div class="muted">${rp(p.harga)}</div></div>${xbtn()}</div>
+    ${gs.map((g, gi) => `<div class="fl">${esc(g.nama)}${g.wajib ? '' : opsional}${g.multi ? ' <span class="muted" style="font-weight:500">· bisa lebih dari 1</span>' : ''}</div>
+      <div class="chips">${g.opsi.map((o, i) => `<button class="opt" data-g="${gi}" data-i="${i}" onclick="mTog(${gi},${i})">${esc(o.nama)}${+o.harga ? `<small>+${rp(o.harga)}</small>` : ''}</button>`).join('')}</div>`).join('')}
+    <div class="fl">Catatan</div><input id="mnote" class="inp" placeholder="Catatan lain" maxlength="60" onkeydown="if(event.key==='Enter')mAdd()">
+    <div class="mf"><div class="qty"><button class="qb" onclick="M.qty=Math.max(1,M.qty-1);mRefresh()">${ic('minus', 18)}</button><b id="mq">1</b><button class="qb" onclick="M.qty++;mRefresh()">${ic('plus', 18)}</button></div>
+    <button class="btn pri lg grow" id="madd" onclick="mAdd()"></button></div>`);
+  mRefresh();
+}
+function mTog(gi, i){
+  const g = M.gs[gi], set = M.sel[gi];
+  if (!g.multi){ if (set.has(i)){ if (!g.wajib) set.clear() } else { set.clear(); set.add(i) } }
+  else if (set.has(i)){ if (!(g.wajib && set.size === 1)) set.delete(i) }
+  else set.add(i);
+  mRefresh();
+}
+const mSel = () => M.gs.map((g, gi) => ({ g, opts: g.opsi.filter((o, i) => M.sel[gi].has(i)) }));
+function unit(p, picks){
+  const all = picks.flatMap(x => x.opts);
+  return { harga: (+p.harga || 0) + all.reduce((a, x) => a + (+x.harga || 0), 0), hpp: (+p.hpp || 0) + all.reduce((a, x) => a + (+x.hpp || 0), 0) };
+}
+function mRefresh(){
+  document.querySelectorAll('#mbox .opt[data-g]').forEach(b => b.classList.toggle('on', M.sel[+b.dataset.g].has(+b.dataset.i)));
+  $('#mq').textContent = M.qty;
+  $('#madd').textContent = 'Tambah · ' + rp(unit(M.p, mSel()).harga * M.qty);
+}
+function mAdd(){ addCart(M.p, mSel(), $('#mnote').value.trim(), M.qty); closeModal() }
+function addCart(p, picks, note, qty){
+  const u = unit(p, picks), names = j => picks.filter(x => x.g.jenis === j).flatMap(x => x.opts.map(o => o.nama));
+  const it = { pid: p.id, nama: p.nama, varian: names('varian').join(', '), topping: names('topping'), request: names('request'), catatan: note, harga: u.harga, hpp: u.hpp, qty };
+  const key = c => JSON.stringify([c.pid, c.varian, c.topping, c.request || [], c.catatan]);
+  const ex = CART.find(c => key(c) === key(it));
+  ex ? ex.qty += qty : CART.push(it);
+  renderCart();
+}
+
+/* ---------- pesanan tersimpan (belum bayar) ---------- */
+let HOLD_ID = null;
+const holdsOutlet = () => S ? D.hold.filter(h => h.outletId === S.outletId) : [];
+const curHold = () => S && D.hold.find(h => h.id === HOLD_ID && h.outletId === S.outletId);
+function simpanPesanan(){
+  if (!CART.length) return;
+  const h = curHold(), unsent = CART.some(c => c.qty > (c.sent || 0));
+  openModal(`<div class="mh"><h3>Simpan Pesanan</h3>${xbtn()}</div>
+    <label class="fl">Nama / Meja</label>
+    <input id="hNama" class="inp" value="${esc(h ? h.nama : 'Pesanan ' + (holdsOutlet().length + 1))}" maxlength="40" onfocus="this.select()" onkeydown="if(event.key==='Enter')doSimpan()">
+    ${unsent ? `<label class="tog" style="margin-top:12px"><input type="checkbox" id="hDapur" ${PS.autoDapur ? 'checked' : ''}><span></span>Kirim ke dapur</label>` : ''}
+    <div class="mf"><button class="btn pri lg grow" onclick="doSimpan()">${ic('save', 18)} Simpan</button></div>`, 'narrow');
+  setTimeout(() => $('#hNama') && $('#hNama').focus(), 60);
+}
+function doSimpan(){
+  const nama = $('#hNama').value.trim() || 'Pesanan', dapur = $('#hDapur') && $('#hDapur').checked;
+  let h = curHold();
+  if (!h){ h = { id: uid(), outletId: S.outletId }; D.hold.push(h) }
+  if (dapur){
+    const tk = unsentT({ no: nama, ket: nama, waktu: new Date().toISOString(), kasir: S.nama, shift: curShift() || '', items: CART });
+    printStruk(tk, 'dapur');
+    CART.forEach(c => c.sent = c.qty);
+  }
+  Object.assign(h, { nama, waktu: h.waktu || new Date().toISOString(), kasir: S.nama, items: CART.map(c => Object.assign({}, c)), total: cartTot() });
+  save(); CART = []; CASH = 0; HOLD_ID = null; closeModal(); renderCart(); toast('Pesanan disimpan');
+}
+function listPesanan(){
+  const L = holdsOutlet().slice().sort((a, b) => new Date(a.waktu) - new Date(b.waktu));
+  openModal(`<div class="mh"><h3>Pesanan Tersimpan</h3>${xbtn()}</div>
+  ${L.length ? L.map(h => `<div class="hold"><div class="grow" style="min-width:0">
+      <div><b>${esc(h.nama)}</b> <span class="muted" style="font-size:13px">${fT(h.waktu)} · ${esc(h.kasir)}</span></div>
+      <div class="cs">${esc(h.items.map(i => i.qty + '× ' + i.nama).join(', '))}</div><b>${rp(h.total)}</b></div>
+      <button class="icon-btn" onclick="hapusPesanan('${h.id}')">${ic('trash', 18)}</button>
+      <button class="btn pri" onclick="bukaPesanan('${h.id}')">Buka</button></div>`).join('') : empty('save', 'Belum ada pesanan tersimpan')}`);
+}
+function bukaPesanan(id){
+  const h = D.hold.find(x => x.id === id); if (!h) return;
+  const cur = curHold();
+  if (cur && cur.id === id){ closeModal(); return go('kasir') }
+  if (CART.length && !cur) return toast('Simpan atau kosongkan keranjang dulu', 'warn');
+  if (cur && CART.length) Object.assign(cur, { items: CART.map(c => Object.assign({}, c)), total: cartTot() });
+  CART = h.items.map(c => Object.assign({}, c)); CASH = 0; HOLD_ID = id; save();
+  closeModal(); VIEW === 'kasir' ? renderCart() : go('kasir');
+}
+function hapusPesanan(id){
+  confirmBox('Hapus pesanan tersimpan ini?', () => {
+    D.hold = D.hold.filter(x => x.id !== id);
+    if (HOLD_ID === id){ HOLD_ID = null; CART = [] }
+    save(); renderCart(); listPesanan();
+  }, true);
+}
+function cq(i, d){ CART[i].qty += d; if (CART[i].qty < 1) CART.splice(i, 1); renderCart() }
+function editNote(i){
+  openModal(`<div class="mh"><h3>${esc(CART[i].nama)}</h3>${xbtn()}</div>
+    <div class="fl">Catatan</div><input id="enote" class="inp" maxlength="60" value="${esc(CART[i].catatan)}" onkeydown="if(event.key==='Enter')$('#enb').click()">
+    <div class="mf"><button class="btn pri lg grow" id="enb" onclick="CART[${i}].catatan=$('#enote').value.trim();closeModal();renderCart()">Simpan</button></div>`, 'narrow');
+  setTimeout(() => $('#enote').focus(), 50);
+}
+function quickCash(t){
+  if (!t) return [];
+  const s = new Set([t]); [5e3, 1e4, 2e4, 5e4, 1e5].forEach(u => s.add(Math.ceil(t / u) * u));
+  return [...s].sort((a, b) => a - b).slice(0, 4);
+}
+function renderCart(){
+  const el = $('#cart'); if (!el) return;
+  const tot = cartTot(), n = CART.reduce((a, c) => a + c.qty, 0);
+  const H = curHold(), nh = holdsOutlet().length;
+  el.innerHTML = `<div class="ch"><b>Pesanan</b><span class="badge pri">${n}</span>${H ? `<span class="badge warn">${esc(H.nama)}</span>` : ''}<div class="sp"></div>
+    ${CART.length ? `<button class="link bad" onclick="CART=[];CASH=0;HOLD_ID=null;renderCart()">${H ? 'Tutup' : 'Kosongkan'}</button>` : ''}
+    <button class="chip ${nh ? 'warn' : 'muted'}" onclick="listPesanan()" title="Pesanan tersimpan">${ic('save', 16)} ${nh}</button></div>
+  <div class="clist">${CART.length ? CART.map((c, i) => `<div class="ci">
+      <div class="cinfo" onclick="editNote(${i})"><div class="cn">${esc(c.nama)}</div>
+        ${extra(c) || c.catatan ? `<div class="cs">${[extra(c), c.catatan ? '“' + c.catatan + '”' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+        <div class="cp">${rp(c.harga * c.qty)}</div></div>
+      <div class="qty sm"><button class="qb" onclick="cq(${i},-1)">${ic('minus', 16)}</button><b>${c.qty}</b><button class="qb" onclick="cq(${i},1)">${ic('plus', 16)}</button></div>
+      <button class="icon-btn" onclick="CART.splice(${i},1);renderCart()">${ic('trash', 18)}</button>
+    </div>`).join('') : `<div class="cempty">${ic('cart', 38)}<span>Keranjang kosong</span></div>`}</div>
+  <div class="cfoot">
+    <div class="tot"><span>Total</span><b>${rp(tot)}</b></div>
+    <div class="seg">${['Tunai', 'QRIS', 'Transfer'].map(x => `<button class="${PAY === x ? 'on' : ''}" onclick="PAY='${x}';renderCart()">${x}</button>`).join('')}</div>
+    ${PAY === 'Tunai' ? `<div class="cash">
+      <input id="cashIn" class="inp money" inputmode="numeric" placeholder="Uang diterima" value="${fm(CASH)}" oninput="fmtMoney(this)">
+      <div class="quick">${quickCash(tot).map(v => `<button onclick="CASH=${v};$('#cashIn').value='${v.toLocaleString('id-ID')}';updKembali()">${v === tot ? 'Pas' : short(v)}</button>`).join('')}</div>
+      <div class="kemb"><span>Kembalian</span><b id="kemb">–</b></div></div>` : ''}
+    <div class="row" style="flex-wrap:nowrap;gap:8px"><button class="btn lg" onclick="simpanPesanan()" ${CART.length ? '' : 'disabled'}>${ic('save', 18)} Simpan</button>
+    <button id="payBtn" class="btn pri lg grow" onclick="bayar()">Bayar</button></div>
+  </div>`;
+  const f = $('#fab'); if (f){ f.innerHTML = `<span>${ic('cart', 18)} ${n} item</span><b>${rp(tot)}</b>`; f.style.visibility = n ? 'visible' : 'hidden' }
+  updKembali();
+}
+function updKembali(){
+  const tot = cartTot(), b = $('#payBtn'), k = $('#kemb');
+  let ok = CART.length > 0;
+  if (PAY === 'Tunai' && k){
+    k.textContent = CASH ? rp(CASH - tot) : '–';
+    k.className = CASH && CASH < tot ? 'bad' : '';
+    if (CASH && CASH < tot) ok = false;
+  }
+  if (b){ b.disabled = !ok; b.textContent = 'Bayar' + (CART.length ? ' ' + rp(tot) : '') }
+}
+function nomor(o, ses){
+  const n = (D.counter[ses.sid] || 0) + 1; D.counter[ses.sid] = n;
+  return `${o.kode || 'OUT' + o.no}-S${ses.shift}-${D.devCode[o.id] || D.devId}${String(n).padStart(3, '0')}`;
+}
+function bayar(){
+  if (!CART.length) return;
+  const o = curOutlet(), ses = curSesi(), tot = cartTot();
+  if (!ses){ toast('Buka shift dulu', 'bad'); return vKasir() }
+  const cash = PAY === 'Tunai' ? (CASH || tot) : tot;
+  if (cash < tot) return toast('Uang kurang', 'bad');
+  const t = {
+    id: uid(), no: nomor(o, ses), outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama,
+    waktu: new Date().toISOString(), items: CART.map(c => Object.assign({}, c)),
+    total: tot, totalHpp: CART.reduce((a, c) => a + c.hpp * c.qty, 0),
+    metode: PAY, diterima: cash, kembali: cash - tot, shift: ses.shift, sid: ses.sid, ket: (curHold() || {}).nama || ''
+  };
+  if (HOLD_ID){ D.hold = D.hold.filter(h => h.id !== HOLD_ID); HOLD_ID = null }
+  D.trx.push(t); enqueue('trx', t); prune(); save();
+  CART = []; CASH = 0; renderCart(); struk(t); autoPrint(t); flush();
+}
+
+/* =====================================================
+   RIWAYAT TRANSAKSI (wajib pilih tanggal, semua perangkat)
+   ===================================================== */
+function vRiwayat(force){
+  const m = $('#main'), o = curOutlet();
+  if (!o) return m.innerHTML = noOutlet();
+  const min = dkey(new Date(Date.now() - 365 * 864e5));
+  const head = `<div class="bar"><h2>Riwayat</h2>
+    <input type="date" class="inp sm" value="${RDATE}" min="${min}" max="${today()}" onchange="RDATE=this.value;vRiwayat()">
+    ${RDATE ? `<div class="seg sm">${[[0, 'Semua'], [1, 'Shift 1'], [2, 'Shift 2']].map(([v, l]) => `<button class="${RSHIFT === v ? 'on' : ''}" onclick="RSHIFT=${v};vRiwayat()">${l}</button>`).join('')}</div>`
+      : `<button class="btn" onclick="RDATE=today();vRiwayat()">Hari ini</button>`}
+    <div class="sp"></div><span id="rsrc"></span></div>`;
+  if (!RDATE) return m.innerHTML = head + empty('clock', 'Pilih tanggal dulu');
+  const key = o.id + RDATE, date = RDATE;
+  const local = () => D.trx.filter(t => t.outletId === o.id && dkey(new Date(t.waktu)) === date);
+  const draw = state => {
+    if (VIEW !== 'riwayat' || RDATE !== date) return;
+    const cl = RC[key];
+    let list = cl ? cl.concat(local().filter(t => !t.synced)) : local();
+    list = list.slice().sort((a, b) => new Date(b.waktu) - new Date(a.waktu));
+    if (RSHIFT) list = list.filter(t => (+t.shift || 1) === RSHIFT);
+    RLIST = list;
+    const r = sumTrx(list);
+    m.innerHTML = head + (list.length ? `
+    <div class="stats">
+      <div class="stat big"><span>Omzet</span><b>${rp(r.omzet)}</b></div>
+      <div class="stat"><span>Transaksi</span><b>${r.n}</b></div>
+      <div class="stat"><span>Tunai</span><b>${rp(r.Tunai)}</b></div>
+      <div class="stat"><span>QRIS</span><b>${rp(r.QRIS)}</b></div>
+      <div class="stat"><span>Transfer</span><b>${rp(r.Transfer)}</b></div>
+    </div>
+    <div class="card tw"><table class="tbl"><thead><tr><th>No.</th><th>Jam</th><th>Shift</th><th>Pesanan</th><th>Kasir</th><th>Bayar</th><th class="r">Total</th></tr></thead><tbody>
+      ${list.map((t, i) => `<tr style="cursor:pointer" onclick="struk(RLIST[${i}],1)">
+        <td><b>${esc(t.no)}</b></td><td>${fT(t.waktu)}</td><td>${+t.shift || 1}</td>
+        <td class="muted">${esc(t.items.map(i => i.qty + '× ' + i.nama).join(', '))}</td>
+        <td>${esc(t.kasir)}</td><td><span class="badge">${esc(t.metode)}</span></td>
+        <td class="r"><b>${rp(t.total)}</b></td></tr>`).join('')}
+    </tbody></table></div>` : empty('clock', 'Tidak ada transaksi'));
+    $('#rsrc').innerHTML = cl
+      ? `<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span> <button class="icon-btn" onclick="vRiwayat(1)">${ic('refresh', 18)}</button>`
+      : `<span class="badge warn">${state === 'load' ? 'Memuat dari Sheets…' : 'Perangkat ini'}</span>`;
+  };
+  const need = D.set.gasUrl && (force || !RC[key] || date === today());
+  draw(need && online() ? 'load' : '');
+  if (need && online()) getApi(`action=history&sheet=Outlet_${o.no}&date=${date}`)
+    .then(j => { if (j.ok) RC[key] = j.data; draw() }).catch(() => draw());
+}
+
+const fdtFull = d => { d = new Date(d); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + fT(d) };
+const extra = i => [i.varian, ...(i.topping || []).map(x => '+' + x), ...(i.request || [])].filter(Boolean).join(', ');
+const lns = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+function strukHtml(t, st = D.set){
+  return `<div class="rc">
+    <div class="rc-h"><b style="font-size:15px">${esc(st.nama)}</b>${st.showOutlet !== false ? `<div>${esc(t.outlet || (curOutlet() || {}).nama || '')}</div>` : ''}
+      ${lns(st.header).length ? `<div class="rc-x">${esc(lns(st.header).join('\n'))}</div>` : ''}</div>
+    <div class="rc-m"><span>${esc(t.no)}</span><span>${fdtFull(t.waktu)}</span></div>
+    <div class="rc-m"><span>${esc(t.kasir)}</span><span>Shift ${+t.shift || 1}</span></div>
+    ${t.ket ? `<div class="rc-m"><span>Pesanan</span><b>${esc(t.ket)}</b></div>` : ''}<hr>
+    ${t.items.map(i => `<div class="rc-i"><div>${i.qty}× ${esc(i.nama)}${extra(i) || i.catatan ? `<small>${esc([extra(i), i.catatan ? '"' + i.catatan + '"' : ''].filter(Boolean).join(' · '))}</small>` : ''}</div><span>${rp(i.harga * i.qty)}</span></div>`).join('')}
+    <hr><div class="rc-t"><span>Total</span><b>${rp(t.total)}</b></div>
+    <div class="rc-m"><span>${esc(t.metode)}</span><span>${rp(t.diterima != null ? t.diterima : t.total)}</span></div>
+    ${t.metode === 'Tunai' && t.kembali != null ? `<div class="rc-m"><span>Kembali</span><span>${rp(t.kembali)}</span></div>` : ''}
+    ${lns(st.footer).length ? `<div class="rc-f rc-x">${esc(lns(st.footer).join('\n'))}</div>` : ''}</div>`;
+}
+function dapurHtml(t){
+  return `<div class="rc"><div class="rc-h"><b>DAPUR</b><div style="font-size:22px;font-weight:800">${esc(t.no)}</div><div>${fT(t.waktu)} · Shift ${+t.shift || 1} · ${esc(t.kasir)}</div></div><hr>
+    ${t.items.map(i => `<div style="margin-bottom:6px"><b style="font-size:15px">${i.qty}× ${esc(i.nama)}</b>${extra(i) ? `<div>${esc(extra(i))}</div>` : ''}${i.catatan ? `<div>» ${esc(i.catatan)}</div>` : ''}</div>`).join('')}</div>`;
+}
+function struk(t, lama){
+  CUR = t;
+  openModal(`<div class="mh">${lama ? '' : `<div class="okmark">${ic('check', 22)}</div>`}<h3>${esc(t.no)}</h3>${xbtn()}</div>${strukHtml(t)}
+    <div class="mf"><button class="btn lg grow" onclick="printStruk(CUR,'cust')">${ic('print', 18)} Struk</button><button class="btn lg grow" onclick="printStruk(CUR,'dapur')">${ic('print', 18)} Dapur</button></div>
+    <button class="btn pri lg full" style="margin-top:8px" onclick="closeModal()">${lama ? 'Tutup' : 'Selesai'}</button>`, 'narrow');
+}
+
+/* =====================================================
+   PRINTER THERMAL BLUETOOTH (ESC/POS)
+   ===================================================== */
+let PS = { mode: 'ble', width: 32, autoCust: true, autoDapur: true, sama: true, ids: {} };
+try{ Object.assign(PS, JSON.parse(localStorage.getItem(K + '_prn')) || {}) }catch(e){}
+const savePS = () => localStorage.setItem(K + '_prn', JSON.stringify(PS));
+const PRN = { cust: null, dapur: null };
+const BLE_SVC = [0x18f0, 0xff00, 0xffe0, 0xfff0, 0xae30, 0xae00, 0xfee7, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+const tgt = k => (k === 'dapur' && PS.sama) ? 'cust' : k;
+const isOn = k => PRN[k] && PRN[k].dev.gatt.connected;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function attach(k, dev){
+  const srv = await Promise.race([dev.gatt.connect(), sleep(10000).then(() => { throw new Error('Printer tidak merespons') })]);
+  let ch = null;
+  for (const sv of await srv.getPrimaryServices()){
+    try{ for (const c of await sv.getCharacteristics()) if (c.properties.writeWithoutResponse || c.properties.write){ ch = c; break } }catch(e){}
+    if (ch) break;
+  }
+  if (!ch) throw new Error('Printer tidak dikenali');
+  PRN[k] = { dev, ch };
+  if (!dev._l){ dev._l = 1; dev.addEventListener('gattserverdisconnected', updPrn) }
+}
+async function bleConnect(k){
+  if (!navigator.bluetooth) return toast('Browser tidak mendukung Bluetooth. Pakai Chrome / mode RawBT', 'bad');
+  try{
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SVC });
+    toast('Menghubungkan…', 'warn');
+    await attach(k, dev);
+    PS.ids[k] = dev.id; savePS(); toast('Terhubung: ' + (dev.name || 'Printer'));
+  }catch(e){ if (e.name !== 'NotFoundError') toast('Gagal: ' + e.message, 'bad') }
+  updPrn(); if (!$('#modal').classList.contains('hide')) printerModal();
+}
+async function tryReconnect(){
+  if (PS.mode !== 'ble' || !navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+  try{
+    const ds = await navigator.bluetooth.getDevices();
+    for (const k of ['cust', 'dapur']){
+      if (k === 'dapur' && PS.sama) continue;
+      const d = ds.find(x => x.id === PS.ids[k]);
+      if (d) try{ await attach(k, d) }catch(e){}
+    }
+  }catch(e){}
+  updPrn();
+}
+async function bleWrite(k, bytes){
+  const p = PRN[k];
+  if (!p) throw new Error(k === 'dapur' ? 'Printer dapur belum terhubung' : 'Printer belum terhubung');
+  if (!p.dev.gatt.connected) await attach(k, p.dev);
+  const ch = PRN[k].ch;
+  for (let i = 0; i < bytes.length; i += 20){
+    const part = bytes.slice(i, i + 20);
+    ch.properties.writeWithoutResponse ? await ch.writeValueWithoutResponse(part) : await ch.writeValue(part);
+    await sleep(10);
+  }
+}
+function updPrn(){
+  const b = $('#prnChip'); if (!b) return;
+  let c = 'muted', t = 'Printer';
+  if (PS.mode === 'ble'){ const ok = isOn('cust') && (PS.sama || isOn('dapur')); c = ok ? 'ok' : (isOn('cust') || isOn('dapur')) ? 'warn' : 'bad'; t = ok ? 'Printer' : 'Printer off' }
+  else if (PS.mode === 'rawbt'){ c = 'ok'; t = 'RawBT' }
+  b.className = 'chip ' + c; b.innerHTML = ic('print', 16) + '<span class="tx">' + t + '</span>';
+}
+
+/* ESC/POS */
+const asc = s => String(s ?? '').replace(/×/g, 'x').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[·•»]/g, '-')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e\n]/g, '');
+const rpp = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
+function wrap(s, w){ s = asc(s); const o = []; while (s.length > w){ let i = s.lastIndexOf(' ', w); if (i <= 0) i = w; o.push(s.slice(0, i)); s = s.slice(i).replace(/^ /, '') } o.push(s); return o }
+function lr(l, r){ const w = PS.width; l = asc(l); r = asc(r); return l.length + r.length + 1 > w ? l + '\n' + r.padStart(w) : l + ' '.repeat(w - l.length - r.length) + r }
+function esc_pos(){
+  const b = [], a = {
+    raw: (...x) => { b.push(...x); return a },
+    line: (s = '') => { for (const c of asc(s) + '\n') b.push(c.charCodeAt(0)); return a },
+    lines: (s, ind = '') => { wrap(s, PS.width - ind.length).forEach(l => a.line(ind + l)); return a },
+    init: () => a.raw(0x1b, 0x40), center: () => a.raw(0x1b, 0x61, 1), left: () => a.raw(0x1b, 0x61, 0),
+    bold: on => a.raw(0x1b, 0x45, on ? 1 : 0), size: (w, h) => a.raw(0x1d, 0x21, ((w - 1) << 4) | (h - 1)),
+    hr: () => a.line('-'.repeat(PS.width)), end: () => a.raw(0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0),
+    bytes: () => new Uint8Array(b)
+  };
+  return a;
+}
+function tiketCust(t, st = D.set){
+  const p = esc_pos().init().center().bold(1).size(1, 2).lines(st.nama).size(1, 1).bold(0);
+  if (st.showOutlet !== false) p.lines(t.outlet || (curOutlet() || {}).nama || '');
+  lns(st.header).forEach(l => p.lines(l));
+  p.left().hr()
+    .line(lr(t.no, fdtFull(t.waktu))).line(lr(t.kasir, 'Shift ' + (+t.shift || 1)));
+  if (t.ket) p.line(lr('Pesanan', t.ket));
+  p.hr();
+  t.items.forEach(i => {
+    p.bold(1).lines(i.nama).bold(0);
+    if (extra(i)) p.lines(extra(i), '  ');
+    if (i.catatan) p.lines('"' + i.catatan + '"', '  ');
+    p.line(lr(`  ${i.qty} x ${rpp(i.harga)}`, rpp(i.harga * i.qty)));
+  });
+  p.hr().bold(1).size(1, 2).line(lr('TOTAL', rpp(t.total))).size(1, 1).bold(0)
+   .line(lr(t.metode, rpp(t.diterima != null ? t.diterima : t.total)));
+  if (t.metode === 'Tunai' && t.kembali != null) p.line(lr('Kembali', rpp(t.kembali)));
+  p.hr().center(); lns(st.footer).forEach(l => p.lines(l));
+  return p.end().bytes();
+}
+function tiketDapur(t){
+  const p = esc_pos().init().center().bold(1).line('*** DAPUR ***').size(2, 2).lines(t.ket && t.ket !== t.no ? t.ket : t.no).size(1, 1);
+  if (t.ket && t.ket !== t.no) p.line(t.no);
+  p.bold(0)
+    .line(`${fT(t.waktu)}  Shift ${+t.shift || 1}  ${t.kasir}`).left().hr();
+  t.items.forEach(i => {
+    p.bold(1).size(1, 2).lines(`${i.qty}x ${i.nama}`).size(1, 1).bold(0);
+    if (extra(i)) p.lines(extra(i), '   ');
+    if (i.catatan) p.lines('> ' + i.catatan, '   ');
+    p.line();
+  });
+  return p.hr().end().bytes();
+}
+const tiket = (t, k) => k === 'dapur' ? tiketDapur(t) : tiketCust(t);
+function rawbt(bytes){
+  let s = ''; bytes.forEach(x => s += String.fromCharCode(x));
+  location.href = 'intent:base64,' + btoa(s) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+}
+function printBrowser(t, k){ $('#struk').innerHTML = k === 'dapur' ? dapurHtml(t) : strukHtml(t); window.print() }
+async function printStruk(t, k){
+  try{
+    if (PS.mode === 'browser') return printBrowser(t, k);
+    if (PS.mode === 'rawbt') return rawbt(tiket(t, k));
+    await bleWrite(tgt(k), tiket(t, k));
+  }catch(e){ toast(e.message || 'Gagal cetak', 'bad'); updPrn() }
+}
+// dapur hanya menerima item yang belum pernah dikirim (pesanan tersimpan)
+const unsentT = t => Object.assign({}, t, { items: t.items.map(i => Object.assign({}, i, { qty: i.qty - (i.sent || 0) })).filter(i => i.qty > 0) });
+async function autoPrint(t){
+  const td = unsentT(t);
+  const ks = [PS.autoCust && 'cust', PS.autoDapur && td.items.length && 'dapur'].filter(Boolean);
+  const tiket = (t0, k) => k === 'dapur' ? tiketDapur(td) : tiketCust(t0);
+  if (!ks.length || PS.mode === 'browser' || (PS.mode === 'ble' && !PS.ids.cust)) return;
+  if (PS.mode === 'rawbt'){
+    const parts = ks.map(k => tiket(t, k)), all = new Uint8Array(parts.reduce((a, x) => a + x.length, 0));
+    let o = 0; parts.forEach(x => { all.set(x, o); o += x.length }); return rawbt(all);
+  }
+  for (const k of ks){ try{ await bleWrite(tgt(k), tiket(t, k)) }catch(e){ toast(e.message, 'warn') } }
+  updPrn();
+}
+function printerModal(){
+  const st = k => isOn(k) ? `<span class="badge ok">${esc(PRN[k].dev.name || 'Terhubung')}</span>` : '<span class="badge">Belum</span>';
+  const tg = (key, label) => `<label class="tog"><input type="checkbox" ${PS[key] ? 'checked' : ''} onchange="PS.${key}=this.checked;savePS()${key === 'sama' ? ';printerModal();updPrn()' : ''}"><span></span>${label}</label>`;
+  openModal(`<div class="mh"><h3>Printer</h3>${xbtn()}</div>
+    <div class="seg">${[['ble', 'Bluetooth'], ['rawbt', 'RawBT'], ['browser', 'Browser']].map(([v, l]) => `<button class="${PS.mode === v ? 'on' : ''}" onclick="PS.mode='${v}';savePS();printerModal();updPrn()">${l}</button>`).join('')}</div>
+    ${PS.mode === 'ble' ? `
+      <div class="prow"><b>Pelanggan</b>${st('cust')}<div class="sp"></div><button class="btn" onclick="bleConnect('cust')">Hubungkan</button></div>
+      ${PS.sama ? '' : `<div class="prow"><b>Dapur</b>${st('dapur')}<div class="sp"></div><button class="btn" onclick="bleConnect('dapur')">Hubungkan</button></div>`}
+      ${tg('sama', 'Dapur pakai printer yang sama')}`
+    : PS.mode === 'rawbt' ? `<div class="note">Untuk printer Bluetooth biasa (non-BLE). Install aplikasi RawBT, lalu pilih printer di RawBT.</div>`
+    : `<div class="note">Pakai dialog cetak browser / printer USB.</div>`}
+    <div class="fl">Kertas</div>
+    <div class="seg sm">${[[32, '58 mm'], [48, '80 mm']].map(([v, l]) => `<button class="${PS.width === v ? 'on' : ''}" onclick="PS.width=${v};savePS();printerModal()">${l}</button>`).join('')}</div>
+    <div class="fl">Cetak otomatis setelah bayar</div>
+    <div class="row" style="gap:24px;margin-top:-6px">${tg('autoCust', 'Pelanggan')}${tg('autoDapur', 'Dapur')}</div>
+    <div class="mf"><button class="btn grow" onclick="testPrint('cust')">${ic('print', 18)} Tes Struk</button><button class="btn grow" onclick="testPrint('dapur')">${ic('print', 18)} Tes Dapur</button></div>`, 'narrow');
+}
+function testPrint(k){
+  printStruk({ no: 'TES-001', waktu: new Date().toISOString(), outlet: (curOutlet() || {}).nama || 'Outlet', kasir: S.nama, shift: curShift() || 1, metode: 'Tunai', total: 23000, diterima: 25000, kembali: 2000,
+    items: [{ nama: 'Contoh Menu', varian: 'Large', topping: ['Boba'], catatan: 'less ice', qty: 1, harga: 23000 }] }, k);
+}
+
+/* =====================================================
+   STOK PER SHIFT  (karyawan isi Masuk & Keluar; Selisih & Total otomatis)
+   ===================================================== */
+const ST = ['aman', 'menipis', 'habis'], STL = { aman: 'Aman', menipis: 'Menipis', habis: 'Habis' }, STC = { aman: 'ok', menipis: 'warn', habis: 'bad' };
+const bahanOutlet = oid => D.bahan.filter(b => !(b.outlets || []).length || b.outlets.includes(oid));
+const stOf = (oid, id) => (D.stok[oid] || {})[id] || 'aman';
+const dec = v => {                                         // "1,5" / "1.5" = 1,5 · "1.000" = 1000
+  let t = String(v ?? '').trim().replace(/\s/g, ''); if (t === '') return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t); return isNaN(n) ? null : n;
+};
+const fq = n => (Math.round((+n || 0) * 100) / 100).toLocaleString('id-ID');
+const sisaOf = (oid, bid) => +(((D.stokQty[oid] || {})[bid] || {}).q || 0);
+const statusOf = (b, total) => total <= 0 ? 'habis' : total <= (+b.min || 0) ? 'menipis' : 'aman';
+const stokRec = ses => D.stokShift[ses.sid] || (D.stokShift[ses.sid] = { awal: {}, masuk: {}, keluar: {}, sent: 0 });
+const awalOf = (r, oid, bid) => r.sent && r.awal[bid] != null ? +r.awal[bid] : sisaOf(oid, bid);
+const stokSent = (ses, j) => !bahanOutlet(S.outletId).length || !!(D.stokShift[ses.sid] || {}).sent || !!(j && j.stokSent);
+function mergeStok(o, srv){                                  // sisa stok terbaru dari Sheets (semua HP)
+  const q = D.stokQty[o.id] = D.stokQty[o.id] || {};
+  bahanOutlet(o.id).forEach(b => { const x = srv[b.nama]; if (x && (!q[b.id] || x.t > q[b.id].t)) q[b.id] = { q: +x.q || 0, t: x.t } });
+  save();
+}
+function vStok(){
+  const m = $('#main'), o = curOutlet();
+  if (!o) return m.innerHTML = noOutlet();
+  const list = bahanOutlet(o.id);
+  if (!list.length) return m.innerHTML = empty('layers', 'Belum ada bahan', isOwner() ? `<button class="btn pri" onclick="go('bahan')">${ic('plus', 18)} Tambah Bahan</button>` : '');
+  const ses = curSesi();
+  if (!ses) return m.innerHTML = `<div class="card">${noShift()}</div>`;
+  const r = stokRec(ses);
+  m.innerHTML = `<div class="bar"><h2>Stok</h2><span class="chip pri">Shift ${ses.shift}</span>
+    ${r.sent ? `<span class="badge ok">Terkirim ${fT(r.sent)}</span>` : '<span class="badge warn">Belum dikirim</span>'}
+    <span id="stSum" class="row"></span><div class="sp"></div>
+    <button class="btn pri" onclick="kirimStok()">${ic('up', 18)} ${r.sent ? 'Kirim Ulang' : 'Kirim'}</button></div>
+  <div class="sgrid2">${list.map(b => `<div class="scard" id="sc_${b.id}">
+      <div class="sh"><b>${esc(b.nama)}</b><span class="muted" style="font-size:13px">${esc(b.satuan || '')}</span><div class="sp"></div><span class="badge" id="sb_${b.id}"></span></div>
+      <div class="sq">
+        <div><span>Stok Awal</span><b>${fq(awalOf(r, o.id, b.id))}</b></div>
+        <label><span>Masuk *</span><input class="inp" inputmode="decimal" data-b="${b.id}" data-k="masuk" value="${esc(r.masuk[b.id] ?? '')}" placeholder="–" oninput="stInput(this)"></label>
+        <label><span>Keluar *</span><input class="inp" inputmode="decimal" data-b="${b.id}" data-k="keluar" value="${esc(r.keluar[b.id] ?? '')}" placeholder="–" oninput="stInput(this)"></label>
+      </div>
+      <div class="sf"><span>Selisih <b id="ss_${b.id}"></b></span><span>Total Stok <b class="big" id="st_${b.id}"></b></span></div>
+    </div>`).join('')}</div>`;
+  list.forEach(b => stCalc(b.id));
+  if (!r.sent && D.set.gasUrl && online()) getApi(`action=stok&outletNo=${o.no}`, 10000).then(j => {
+    if (!j.ok) return;
+    const before = JSON.stringify(D.stokQty[o.id] || {});
+    mergeStok(o, j.stok || {});
+    if (VIEW === 'stok' && JSON.stringify(D.stokQty[o.id] || {}) !== before) vStok();
+  }).catch(() => {});
+}
+function stInput(el){
+  const r = stokRec(curSesi());
+  r[el.dataset.k][el.dataset.b] = el.value; el.classList.remove('err'); save(); stCalc(el.dataset.b);
+}
+function stVals(b){
+  const ses = curSesi(), r = stokRec(ses), aw = awalOf(r, S.outletId, b.id);
+  const ma = dec(r.masuk[b.id]), ke = dec(r.keluar[b.id]), sel = (ma || 0) - (ke || 0), total = aw + sel;
+  return { b, awal: aw, masuk: ma, keluar: ke, selisih: sel, total, status: statusOf(b, total) };
+}
+function stCalc(bid){
+  const b = D.bahan.find(x => x.id === bid); if (!b || !$('#st_' + bid)) return;
+  const v = stVals(b);
+  $('#ss_' + bid).textContent = (v.selisih > 0 ? '+' : '') + fq(v.selisih);
+  $('#st_' + bid).textContent = fq(v.total);
+  $('#st_' + bid).style.color = v.total < 0 ? 'var(--bad)' : '';
+  $('#sb_' + bid).className = 'badge ' + STC[v.status]; $('#sb_' + bid).textContent = STL[v.status];
+  $('#sc_' + bid).className = 'scard ' + (v.status === 'aman' ? '' : STC[v.status]);
+  const all = bahanOutlet(S.outletId).map(stVals), c = { menipis: 0, habis: 0 };
+  all.forEach(x => { if (c[x.status] != null) c[x.status]++ });
+  $('#stSum').innerHTML = `${c.menipis ? `<span class="badge warn">${c.menipis} menipis</span>` : ''}${c.habis ? `<span class="badge bad">${c.habis} habis</span>` : ''}`;
+}
+function kirimStok(){
+  const o = curOutlet(), ses = curSesi(), r = stokRec(ses);
+  const vals = bahanOutlet(o.id).map(stVals);
+  let kosong = 0, first = null;
+  vals.forEach(v => ['masuk', 'keluar'].forEach(k => {
+    if (v[k] === null || v[k] < 0){ kosong++; const el = $(`[data-b="${v.b.id}"][data-k="${k}"]`); el.classList.add('err'); first = first || el }
+  }));
+  if (kosong){ first.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.focus(); return toast(`Masuk & Keluar wajib diisi (${kosong} kosong). Isi 0 bila tidak ada.`, 'bad') }
+  const minus = vals.filter(v => v.total < 0);
+  if (minus.length) return toast(`Keluar melebihi stok: ${minus.map(v => v.b.nama).join(', ')}`, 'bad');
+  const now = new Date().toISOString();
+  if (!r.sent) vals.forEach(v => r.awal[v.b.id] = v.awal);
+  r.sent = now;
+  D.stokQty[o.id] = D.stokQty[o.id] || {}; D.stok[o.id] = {};
+  vals.forEach(v => { D.stokQty[o.id][v.b.id] = { q: v.total, t: Date.now() }; D.stok[o.id][v.b.id] = v.status });
+  const hb = vals.filter(v => v.status === 'habis').map(v => v.b.nama), mn = vals.filter(v => v.status === 'menipis').map(v => v.b.nama);
+  const daftar = [hb.length ? 'HABIS: ' + hb.join(', ') : '', mn.length ? 'MENIPIS: ' + mn.join(', ') : ''].filter(Boolean).join(' | ') || 'Semua aman';
+  const rows = vals.map(v => ({ bahan: v.b.nama, satuan: v.b.satuan || '', awal: v.awal, masuk: v.masuk, keluar: v.keluar, selisih: v.selisih, total: v.total, status: STL[v.status] }));
+  enqueue('stokqty', { id: uid(), sid: ses.sid, waktu: now, outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama, shift: ses.shift, rows, daftar });
+  save(); flush(); toast(D.set.gasUrl ? 'Stok terkirim' : 'Stok tersimpan'); vStok();
+}
+
+/* =====================================================
+   CLOSING
+   ===================================================== */
+function sumTrx(list){
+  const r = { omzet: 0, hpp: 0, n: list.length, Tunai: 0, QRIS: 0, Transfer: 0 };
+  list.forEach(t => { r.omzet += t.total; r.hpp += t.totalHpp || 0; r[t.metode] = (r[t.metode] || 0) + t.total });
+  r.profit = r.omzet - r.hpp; r.margin = r.omzet ? r.profit / r.omzet : 0;
+  return r;
+}
+function addTot(a, b){
+  const r = {}; ['omzet', 'hpp', 'n', 'Tunai', 'QRIS', 'Transfer'].forEach(k => r[k] = (+a[k] || 0) + (+b[k] || 0));
+  r.profit = r.omzet - r.hpp; r.margin = r.omzet ? r.profit / r.omzet : 0; return r;
+}
+let CL = {}, CLOSED = null;
+function histTable(list){
+  if (!list.length) return '';
+  return `<div class="card"><div class="ch"><b>Closing hari ini</b></div><div class="tw"><table class="tbl"><thead><tr><th>Jam</th><th>Shift</th><th>Kasir</th><th class="r">Omzet</th><th class="r">Selisih</th><th></th><th></th></tr></thead><tbody>
+    ${list.map(c => `<tr><td>${fT(c.waktu)}</td><td>${c.shift || '–'}</td><td>${esc(c.kasir)}</td><td class="r">${rp(c.omzet)}</td><td class="r">${rp(c.selisih)}</td><td class="r"><span class="badge ${STATC[c.status] || ''}">${esc(c.status)}</span></td>
+      <td class="r">${c.sid ? `<button class="link" onclick="lihatLaporan('${esc(c.sid)}')">${ic('copy', 14)} Lihat</button>` : ''}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
+}
+function vClosing(){
+  const o = curOutlet();
+  if (!o) return $('#main').innerHTML = noOutlet();
+  drawClosing(o, null);
+  if (D.set.gasUrl && online()) (async () => {
+    if (D.queue.length) await flush();
+    const j = await fetchShift(o);
+    if (j && VIEW === 'closing' && curOutlet() === o) drawClosing(o, j);
+  })();
+}
+function drawClosing(o, j){
+  const m = $('#main');
+  const keep = {}; ['cTunai', 'cQris', 'cTf', 'cOut', 'cNote'].forEach(id => { const el = $('#' + id); if (el) keep[id] = el.value });
+  renderTop();
+  const hist = j ? j.closings : D.closing.filter(c => c.outletId === o.id && dkey(new Date(c.waktu)) === today()).reverse();
+  const ses = curSesi();
+  if (!ses){
+    const last = D.closing.filter(c => c.outletId === o.id && dkey(new Date(c.waktu)) === today()).pop();
+    return m.innerHTML = (last ? laporanCard(last) : '') + `<div class="card" style="margin-bottom:16px">${noShift()}</div>` + histTable(hist);
+  }
+  const okStok = stokSent(ses, j);
+  const pend = D.trx.filter(t => t.sid === ses.sid && !t.synced);
+  const cloud = !!(j && j.total && j.sesi && j.sesi.sid === ses.sid);
+  const r = cloud ? addTot(j.total, sumTrx(pend)) : sumTrx(D.trx.filter(t => t.sid === ses.sid));
+  CL = { r, ses };
+  m.innerHTML = `<div class="bar"><h2>Closing</h2><span class="chip pri">Shift ${ses.shift}</span>
+    <span class="chip muted">Buka ${fT(ses.openAt)} · ${esc(ses.openBy || '')}</span><span class="chip muted">${r.n} transaksi</span>
+    ${holdsOutlet().length ? `<button class="chip bad" onclick="listPesanan()">${ic('save', 16)} ${holdsOutlet().length} pesanan belum bayar</button>` : ''}
+    <div class="sp"></div>${cloud ? `<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span>` : `<span class="badge warn">Perangkat ini</span>`}</div>
+  ${okStok ? '' : `<div class="warnbox">${ic('box', 22)}<span class="grow">Stok shift ini belum diisi. Wajib diisi sebelum tutup shift.</span><button class="btn pri" onclick="go('stok')">Isi Stok</button></div>`}
+  <div class="stats">
+    <div class="stat big"><span>Omzet Shift ${ses.shift}</span><b>${rp(r.omzet)}</b></div>
+    <div class="stat"><span>Tunai</span><b>${rp(r.Tunai)}</b></div>
+    <div class="stat"><span>QRIS</span><b>${rp(r.QRIS)}</b></div>
+    <div class="stat"><span>Transfer</span><b>${rp(r.Transfer)}</b></div>
+    ${isOwner() ? `<div class="stat"><span>Profit · ${pct(r.margin)}</span><b>${rp(r.profit)}</b></div>` : ''}
+  </div>
+  <div class="grid2">
+    <div class="card pad">
+      <h3 class="ct">${ic('wallet', 18)} Uang Fisik</h3>
+      ${[['Tunai', 'cTunai', r.Tunai], ['QRIS', 'cQris', r.QRIS], ['Transfer', 'cTf', r.Transfer], ['Pengeluaran', 'cOut', 0]].map(([l, id, ph]) =>
+        `<div class="frow"><label>${l}</label><input id="${id}" class="inp money" inputmode="numeric" placeholder="${ph ? fm(ph) : '0'}" oninput="fmtMoney(this);updSelisih()"></div>`).join('')}
+      <input id="cNote" class="inp" placeholder="Catatan pengeluaran" maxlength="120">
+    </div>
+    <div class="card pad sel">
+      <span class="muted">Selisih</span><b id="selV">Rp0</b><span id="selB" class="badge">–</span>
+      <button class="btn danger lg full" style="margin-top:10px" onclick="tutupShift()" ${okStok ? '' : 'disabled'}>${ic('check', 18)} Tutup Shift ${ses.shift}</button>
+    </div>
+  </div>
+  ${histTable(hist)}`;
+  Object.keys(keep).forEach(id => { const el = $('#' + id); if (el) el.value = keep[id] });
+  updSelisih();
+}
+function updSelisih(){
+  const v = id => num($('#' + id).value);
+  const s = v('cTunai') + v('cQris') + v('cTf') + v('cOut') - CL.r.omzet;
+  const st = s === 0 ? 'Pas' : s > 0 ? 'Lebih' : 'Kurang';
+  $('#selV').textContent = (s > 0 ? '+' : '') + rp(s);
+  $('#selV').style.color = `var(--${STATC[st]})`;
+  $('#selB').className = 'badge ' + STATC[st]; $('#selB').textContent = st;
+  Object.assign(CL, { sel: s, status: st });
+}
+function tutupShift(){
+  const v = id => num($('#' + id).value);
+  const f = { tunai: v('cTunai'), qris: v('cQris'), transfer: v('cTf'), pengeluaran: v('cOut'), catatan: $('#cNote').value.trim() };
+  confirmBox(`Tutup Shift ${CL.ses.shift}?<br><span class="badge ${STATC[CL.status]}">${CL.status} ${rp(CL.sel)}</span>`, () => {
+    const o = curOutlet(), r = CL.r, ses = CL.ses;
+    const porsi = {};
+    let trxShift = D.trx.filter(t => t.sid === ses.sid);
+    if (!trxShift.length) trxShift = D.trx.filter(t => t.outletId === o.id && new Date(t.waktu) >= new Date(ses.openAt));   // cadangan
+    trxShift.forEach(t => t.items.forEach(i => porsi[i.nama] = (porsi[i.nama] || 0) + i.qty));
+    const sisa = bahanOutlet(o.id).map(b => [b.nama, sisaOf(o.id, b.id), b.satuan || '', STL[stOf(o.id, b.id)]]);
+    const c = Object.assign({
+      id: uid(), waktu: new Date().toISOString(), outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama,
+      shift: ses.shift, sid: ses.sid, omzet: r.omzet, hpp: r.hpp, profit: r.profit, margin: r.margin, n: r.n,
+      sys: { Tunai: r.Tunai, QRIS: r.QRIS, Transfer: r.Transfer }, selisih: CL.sel, status: CL.status,
+      porsi: Object.entries(porsi).sort((a, b) => b[1] - a[1]), sisa
+    }, f);
+    D.closing.push(c); enqueue('closing', c);
+    D.sesi[o.id] = Object.assign({}, ses, { status: 'closed', closedAt: c.waktu }); save();
+    CLOSED = c; renderTop(); go('closing'); flush();
+    openModal(`<div class="mh"><div class="okmark">${ic('check', 22)}</div><h3>Shift ${c.shift} ditutup</h3>${xbtn()}</div>
+      <div class="stats" style="grid-template-columns:1fr 1fr;margin:6px 0">
+        <div class="stat"><span>Omzet</span><b>${rp(c.omzet)}</b></div>
+        <div class="stat"><span>Selisih</span><b style="color:var(--${STATC[c.status]})">${rp(c.selisih)}</b></div></div>
+      <div class="row" style="justify-content:center"><span class="badge ${STATC[c.status]}">${c.status}</span><span class="badge ok">Tersimpan</span></div>
+      <button class="btn pri lg full" style="margin-top:14px" onclick="lihatLaporan(CLOSED.sid)">${ic('copy', 18)} Lihat Laporan</button>
+      <div class="mf" style="margin-top:8px"><button class="btn grow" onclick="printClosing(CLOSED)">${ic('print', 18)} Cetak</button><button class="btn grow" onclick="closeModal()">Selesai</button></div>`, 'narrow');
+  });
+}
+
+/* ---------- laporan closing: tampilkan, salin, tempel ke grup WA ---------- */
+function laporanText(c){
+  const w = new Date(c.waktu);
+  const tgl = w.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + z(w.getDate()) + '/' + z(w.getMonth() + 1) + '/' + w.getFullYear();
+  const P = c.porsi || [], tp = P.reduce((a, x) => a + x[1], 0);
+  return [
+    '*LAPORAN CLOSING*',
+    `🏪 *${c.outlet}* · Shift ${c.shift}`,
+    `📅 ${tgl} · ${fT(c.waktu)}`,
+    `👤 ${c.kasir}`,
+    '',
+    `💰 *Omzet: ${rp(c.omzet)}*`,
+    `💵 Cash: ${rp(c.tunai)}`,
+    `📱 QRIS: ${rp(c.qris)}`,
+    `🏦 Transfer: ${rp(c.transfer)}`,
+    `⚖️ Selisih: ${rp(c.selisih)} (${c.status})`,
+    '',
+    `🍽️ *Porsi terjual: ${tp}*`,
+    ...(P.length ? P.map(([n, q]) => `• ${n}: ${q}`) : ['• –']),
+    '',
+    '📦 *Sisa stok*',
+    ...((c.sisa || []).length ? c.sisa.map(([n, q, sat, st]) => `• ${n}: ${fq(q)}${sat ? ' ' + sat : ''}${st && st !== 'Aman' ? ' ⚠️ ' + String(st).toUpperCase() : ''}`) : ['• –'])
+  ].join('\n');
+}
+function laporanCard(c){
+  return `<div class="card pad" style="margin-bottom:16px"><div class="row"><b>Laporan Shift ${c.shift}</b><span class="muted">${fT(c.waktu)} · ${esc(c.kasir)}</span>
+      <span class="badge ${STATC[c.status]}">${c.status} ${rp(c.selisih)}</span><div class="sp"></div><b>${rp(c.omzet)}</b></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" onclick="lihatLaporan('${esc(c.sid)}')">${ic('copy', 18)} Lihat Laporan</button>
+      <button class="btn" onclick="printClosing(D.closing.find(x=>x.id==='${c.id}'))">${ic('print', 18)} Cetak</button></div></div>`;
+}
+function lihatLaporan(sid){
+  const c = D.closing.filter(x => x.sid === sid).pop();
+  const lokal = c ? laporanText(c) : '';
+  openModal(`<div class="mh"><h3>Laporan Closing</h3>${xbtn()}</div>
+    <div class="row" id="lapSrc">${lokal ? '<span class="badge warn">Data perangkat ini</span>' : ''}</div>
+    <textarea id="lapTxt" class="inp lap" readonly onclick="this.select()">${esc(lokal || 'Memuat laporan…')}</textarea>
+    <div class="mf"><button class="btn pri lg grow" onclick="salinLaporan()">${ic('copy', 18)} Salin</button>
+      <button class="btn lg" onclick="waLaporan()">WhatsApp</button></div>`, 'narrow');
+  const kosong = msg => { if (!lokal && $('#lapTxt')){ $('#lapTxt').value = msg } };
+  if (!(D.set.gasUrl && online())) return kosong('Laporan belum tersedia di perangkat ini. Buka saat online.');
+  $('#lapSrc').innerHTML += ' <span class="badge">Mengambil data semua HP…</span>';
+  getApi(`action=laporan&sid=${encodeURIComponent(sid)}&outletNo=${sid.split('-')[0]}`, 15000).then(j => {
+    if (!$('#lapTxt')) return;
+    const porsiOf = t => +((/Porsi terjual: (\d+)/.exec(t || '') || [])[1] || 0);
+    if (j.ok && j.text && porsiOf(j.text) === 0 && porsiOf(lokal) > 0){ $('#lapSrc').innerHTML = '<span class="badge warn">Data perangkat ini</span>'; return }   // jangan ganti dengan porsi 0
+    if (j.ok && j.text){ $('#lapTxt').value = j.text; $('#lapSrc').innerHTML = `<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span>` }
+    else { $('#lapSrc').innerHTML = lokal ? '<span class="badge warn">Data perangkat ini</span>' : ''; kosong('Laporan belum tersinkron ke Sheets. Coba lagi sebentar.') }
+  }).catch(() => { if ($('#lapSrc')) $('#lapSrc').innerHTML = lokal ? '<span class="badge warn">Data perangkat ini</span>' : ''; kosong('Gagal memuat. Coba lagi saat online.') });
+}
+async function salinLaporan(){
+  const t = $('#lapTxt');
+  try{ await navigator.clipboard.writeText(t.value) }
+  catch(e){ t.focus(); t.select(); document.execCommand('copy') }
+  toast('Laporan disalin · tempel di grup WA');
+}
+function waLaporan(){ window.open('https://wa.me/?text=' + encodeURIComponent($('#lapTxt').value), '_blank') }
+
+/* =====================================================
+   PANTAU (OWNER)
+   ===================================================== */
+function localSummary(date){
+  const d0 = new Date(date + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5);
+  const inR = x => { const w = new Date(x.waktu); return w >= d0 && w < d1 };
+  const tr = D.trx.filter(inR), top = {};
+  tr.forEach(t => t.items.forEach(i => top[i.nama] = (top[i.nama] || 0) + i.qty));
+  return {
+    outlets: D.outlets.map(o => {
+      const r = sumTrx(tr.filter(t => t.outletId === o.id));
+      const bl = bahanOutlet(o.id);
+      const lc = D.closing.filter(c => c.outletId === o.id && inR(c)).pop();
+      return { nama: o.nama, omzet: r.omzet, hpp: r.hpp, profit: r.profit, n: r.n,
+        habis: bl.filter(b => stOf(o.id, b.id) === 'habis').length, menipis: bl.filter(b => stOf(o.id, b.id) === 'menipis').length,
+        closing: lc ? { status: lc.status, selisih: lc.selisih } : null };
+    }),
+    top: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5)
+  };
+}
+function vDash(){
+  const m = $('#main'), date = DASHDATE;
+  if (DSRC === null) DSRC = D.set.gasUrl ? 'cloud' : 'local';
+  const head = st => `<div class="bar"><h2>Pantau</h2><input type="date" class="inp sm" value="${DASHDATE}" onchange="DASHDATE=this.value;vDash()">
+    <div class="seg sm">${[['cloud', 'Semua (Sheets)'], ['local', 'Perangkat ini']].map(([v, l]) => `<button class="${DSRC === v ? 'on' : ''}" onclick="DSRC='${v}';vDash()">${l}</button>`).join('')}</div>
+    <div class="sp"></div>${st}</div>`;
+  if (DSRC === 'local' || !D.set.gasUrl) return m.innerHTML = head('') + dashBody(localSummary(date));
+  const ok = online();
+  m.innerHTML = head(`<span class="badge warn">${ok ? 'Memuat dari Sheets…' : 'Offline · data perangkat ini'}</span>`) + dashBody(localSummary(date));
+  if (ok) getApi(`action=summary&date=${date}`, 30000).then(j => {
+    if (j.ok && VIEW === 'dash' && DSRC === 'cloud' && DASHDATE === date)
+      m.innerHTML = head(`<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span><button class="icon-btn" onclick="vDash()">${ic('refresh')}</button>`) + dashBody(j.data);
+  }).catch(() => {});
+}
+function dashBody(d){
+  const T = d.outlets.reduce((a, o) => ({ omzet: a.omzet + o.omzet, hpp: a.hpp + o.hpp, profit: a.profit + o.profit, n: a.n + o.n }), { omzet: 0, hpp: 0, profit: 0, n: 0 });
+  const mx = (d.top[0] && d.top[0][1]) || 1;
+  return `<div class="stats">
+    <div class="stat big"><span>Omzet</span><b>${rp(T.omzet)}</b></div>
+    <div class="stat"><span>HPP</span><b>${rp(T.hpp)}</b></div>
+    <div class="stat"><span>Profit Kotor</span><b>${rp(T.profit)}</b></div>
+    <div class="stat"><span>Margin</span><b>${pct(T.omzet ? T.profit / T.omzet : 0)}</b></div>
+    <div class="stat"><span>Transaksi</span><b>${T.n}</b></div>
+  </div>
+  ${d.outlets.length ? `<div class="ogrid">${d.outlets.map(o => `<div class="card pad oc">
+      <div class="oh"><b>${esc(o.nama)}</b>${o.closing ? `<span class="badge ${STATC[o.closing.status] || ''}">${esc(o.closing.status)}</span>` : '<span class="badge">Belum closing</span>'}</div>
+      <div class="big">${rp(o.omzet)}</div>
+      <div class="kv"><span>${o.n} trx</span><span>Profit ${rp(o.profit)}</span><span>${pct(o.omzet ? o.profit / o.omzet : 0)}</span></div>
+      <div class="row">${o.habis ? `<span class="badge bad">${o.habis} habis</span>` : ''}${o.menipis ? `<span class="badge warn">${o.menipis} menipis</span>` : ''}${!o.habis && !o.menipis ? '<span class="badge ok">Stok aman</span>' : ''}</div>
+    </div>`).join('')}</div>` : empty('store', 'Belum ada data outlet')}
+  <div class="card pad"><h3 class="ct">Terlaris</h3>
+    ${d.top.length ? d.top.map(([n, q]) => `<div class="tb"><span>${esc(n)}</span><div class="tbar"><i style="width:${q / mx * 100}%"></i></div><b class="r">${q}</b></div>`).join('') : '<div class="muted">Belum ada penjualan</div>'}
+  </div>`;
+}
+
+/* =====================================================
+   FORM GENERIK (owner)
+   ===================================================== */
+let FM = {};
+function outletPick(sel){
+  if (!D.outlets.length) return '';
+  return `<div class="fl">Outlet <span class="muted" style="font-weight:500">· kosong = semua</span></div><div class="chips">${D.outlets.map(o => `<label class="opt chk"><input type="checkbox" class="eOut" value="${o.id}" ${(sel || []).includes(o.id) ? 'checked' : ''}>${esc(o.nama)}</label>`).join('')}</div>`;
+}
+function formModal(title, obj, fields, onSave){
+  FM = { obj: clone(obj), fields, onSave };
+  openModal(`<div class="mh"><h3>${title}</h3>${xbtn()}</div><div class="fgrid">${fields.map(([k, l, t, o]) => {
+    const v = obj[k];
+    if (t === 'money') return `<div><label class="fl">${l}</label><input class="inp money" data-k="${k}" data-t="money" inputmode="numeric" value="${fm(v)}" oninput="fmtMoney(this)"></div>`;
+    if (t === 'select') return `<div><label class="fl">${l}</label><select class="inp" data-k="${k}">${o.map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></div>`;
+    if (t === 'outlets') return `<div class="f2">${outletPick(v)}</div>`;
+    return `<div class="${t === 'wide' || t === 'pin' ? 'f2' : ''}"><label class="fl">${l}</label><input class="inp" data-k="${k}" ${t === 'pin' ? 'maxlength="20" autocomplete="off"' : ''} value="${esc(v ?? '')}" placeholder="${esc(o || '')}"></div>`;
+  }).join('')}</div><div class="mf"><button class="btn pri lg grow" onclick="fmSave()">Simpan</button></div>`, 'narrow');
+  setTimeout(() => { const f = $('#mbox input'); f && f.focus() }, 60);
+}
+function fmSave(){
+  const o = FM.obj;
+  document.querySelectorAll('#mbox [data-k]').forEach(el => o[el.dataset.k] = el.dataset.t === 'money' ? num(el.value) : el.value.trim());
+  const of = FM.fields.find(f => f[2] === 'outlets');
+  if (of) o[of[0]] = [...document.querySelectorAll('#mbox .eOut:checked')].map(x => x.value);
+  const err = FM.onSave(o); if (err) return toast(err, 'bad');
+  closeModal();
+}
+function upsert(arr, o){ const i = arr.findIndex(x => x.id === o.id); i < 0 ? arr.push(o) : arr[i] = o }
+function delItem(kind, id, after){
+  confirmBox('Hapus data ini?', () => { D[kind] = D[kind].filter(x => x.id !== id); dirty(); (after || (() => go(VIEW)))() }, true);
+}
+
+/* =====================================================
+   PRODUK & HPP
+   ===================================================== */
+const mcls = m => m >= .5 ? 'ok' : m >= .3 ? 'warn' : 'bad';
+function vProduk(){
+  if (PTAB !== 'grup') PTAB = 'menu';
+  const isM = PTAB === 'menu';
+  $('#main').innerHTML = `<div class="bar"><h2>Produk & HPP</h2>
+    <div class="seg sm">${[['menu', 'Menu'], ['grup', 'Grup Pilihan']].map(([v, l]) => `<button class="${PTAB === v ? 'on' : ''}" onclick="PTAB='${v}';vProduk()">${l}</button>`).join('')}</div>
+    <div class="sp"></div><button class="btn pri" onclick="${isM ? 'editProd()' : 'editGrup()'}">${ic('plus', 18)} ${isM ? 'Menu' : 'Grup'}</button></div>
+  ${isM ? tblProd() : tblGrup()}`;
+}
+function tblProd(){
+  if (!D.produk.length) return empty('tag', 'Belum ada menu');
+  return `<div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th></th></tr></thead><tbody>
+  ${D.produk.map(p => { const mg = p.harga ? (p.harga - p.hpp) / p.harga : 0; return `<tr class="${p.aktif === false ? 'off' : ''}">
+    <td><b>${esc(p.nama)}</b>${grupOf(p).map(g => `<span class="mini">${esc(g.nama)}</span>`).join('')}</td>
+    <td>${esc(p.kategori || '–')}</td><td class="r">${rp(p.harga)}</td><td class="r">${rp(p.hpp)}</td>
+    <td class="r"><span class="badge ${mcls(mg)}">${pct(mg)}</span></td>
+    <td class="r nowrap"><button class="icon-btn" onclick="editProd('${p.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('produk','${p.id}')">${ic('trash', 18)}</button></td></tr>` }).join('')}
+  </tbody></table></div>`;
+}
+function tblGrup(){
+  if (!D.grup.length) return empty('layers', 'Belum ada grup pilihan', `<div class="muted" style="font-size:13px">Contoh: Topping, Ukuran, Gula, Es</div>`);
+  return `<div class="card tw"><table class="tbl"><thead><tr><th>Grup</th><th>Pilihan</th><th>Aturan</th><th class="r">Dipakai</th><th></th></tr></thead><tbody>
+  ${D.grup.map(g => `<tr><td><b>${esc(g.nama)}</b> <span class="mini">${(JENIS.find(x => x[0] === g.jenis) || JENIS[0])[1]}</span></td>
+    <td class="muted">${esc(g.opsi.map(o => o.nama + (+o.harga ? ' +' + fm(o.harga) : '')).join(', '))}</td>
+    <td><div class="row">${g.wajib ? '<span class="badge warn">Wajib</span>' : '<span class="badge">Opsional</span>'}${g.multi ? '<span class="badge pri">Banyak</span>' : '<span class="badge">Pilih 1</span>'}</div></td>
+    <td class="r">${D.produk.filter(p => (p.grup || []).includes(g.id)).length} menu</td>
+    <td class="r nowrap"><button class="icon-btn" onclick="editGrup('${g.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delGrup('${g.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+const tog = (id, on, label) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span>${label}</label>`;
+
+/* editor grup */
+let EG = null, EG_BACK = false;
+function editGrup(id, back){
+  const g = D.grup.find(x => x.id === id);
+  EG = g ? clone(g) : { id: uid(), nama: '', jenis: 'varian', wajib: false, multi: true, opsi: [{ nama: '', harga: 0, hpp: 0 }], _new: 1 };
+  EG_BACK = !!back; renderEG();
+}
+function renderEG(){
+  openModal(`<div class="mh"><h3>${EG._new ? 'Grup Baru' : 'Edit Grup'}</h3>${EG_BACK ? `<button class="link" onclick="renderEP()">Kembali</button>` : xbtn()}</div>
+  <label class="fl">Nama Grup</label><input id="gNama" class="inp" value="${esc(EG.nama)}" placeholder="cth: Topping, Ukuran, Gula">
+  <label class="fl">Masuk kolom (struk & Sheets)</label>
+  <div class="seg sm">${JENIS.map(([v, l]) => `<button class="${EG.jenis === v ? 'on' : ''}" onclick="syncEG();EG.jenis='${v}';renderEG()">${l}</button>`).join('')}</div>
+  <div class="row" style="gap:24px">${tog('gW', EG.wajib, 'Wajib pilih')}${tog('gM', EG.multi, 'Bisa pilih lebih dari 1')}</div>
+  <div class="fl" style="justify-content:space-between;margin-top:14px">Pilihan <button class="link" onclick="syncEG();EG.opsi.push({nama:'',harga:0,hpp:0});renderEG()">${ic('plus', 14)} Pilihan</button></div>
+  <div class="vrow muted" style="font-size:11px;font-weight:600;margin:0"><span>Nama</span><span>+ Harga</span><span>+ HPP</span><span></span></div>
+  ${EG.opsi.map((o, i) => `<div class="vrow"><input class="inp" data-f="n" data-i="${i}" value="${esc(o.nama)}" placeholder="cth: Boba"><input class="inp money" data-f="h" data-i="${i}" inputmode="numeric" value="${fm(o.harga)}" placeholder="0" oninput="fmtMoney(this)"><input class="inp money" data-f="p" data-i="${i}" inputmode="numeric" value="${fm(o.hpp)}" placeholder="0" oninput="fmtMoney(this)"><button class="icon-btn" onclick="syncEG();EG.opsi.splice(${i},1);renderEG()">${ic('x', 18)}</button></div>`).join('')}
+  <div class="mf"><button class="btn pri lg grow" onclick="saveEG()">Simpan Grup</button></div>`);
+}
+function syncEG(){
+  EG.nama = $('#gNama').value.trim(); EG.wajib = $('#gW').checked; EG.multi = $('#gM').checked;
+  const f = (k, i) => $(`#mbox [data-f="${k}"][data-i="${i}"]`).value;
+  EG.opsi = EG.opsi.map((o, i) => ({ nama: f('n', i).trim(), harga: num(f('h', i)), hpp: num(f('p', i)) }));
+}
+function saveEG(){
+  syncEG();
+  EG.opsi = EG.opsi.filter(o => o.nama);
+  if (!EG.nama) return toast('Nama grup wajib diisi', 'bad');
+  if (!EG.opsi.length) return toast('Isi minimal 1 pilihan', 'bad');
+  delete EG._new; upsert(D.grup, EG); dirty();
+  if (EG_BACK){ if (!EP.grup.includes(EG.id)) EP.grup.push(EG.id); renderEP() }
+  else { closeModal(); vProduk() }
+}
+function delGrup(id){
+  const n = D.produk.filter(p => (p.grup || []).includes(id)).length;
+  confirmBox(`Hapus grup ini?${n ? `<br><span class="badge warn">Dipakai ${n} menu</span>` : ''}`, () => {
+    D.grup = D.grup.filter(g => g.id !== id);
+    D.produk.forEach(p => p.grup = (p.grup || []).filter(x => x !== id));
+    dirty(); vProduk();
+  }, true);
+}
+
+/* editor menu */
+let EP = null;
+function editProd(id){
+  const p = D.produk.find(x => x.id === id);
+  EP = p ? clone(p) : { id: uid(), nama: '', kategori: '', harga: 0, hpp: 0, grup: [], outlets: [], aktif: true, _new: 1 };
+  EP.grup = EP.grup || []; renderEP();
+}
+function renderEP(){
+  const cats = [...new Set(D.produk.map(p => p.kategori).filter(Boolean))];
+  openModal(`<div class="mh"><h3>${EP._new ? 'Menu Baru' : 'Edit Menu'}</h3>${xbtn()}</div>
+  <div class="fgrid">
+    <div class="f2"><label class="fl">Nama</label><input class="inp" id="eNama" value="${esc(EP.nama)}"></div>
+    <div class="f2"><label class="fl">Kategori</label><input class="inp" id="eKat" list="katL" value="${esc(EP.kategori)}" placeholder="cth: Minuman"><datalist id="katL">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div><label class="fl">Harga Jual</label><input class="inp money" id="eHarga" inputmode="numeric" value="${fm(EP.harga)}" oninput="fmtMoney(this)"></div>
+    <div><label class="fl">HPP</label><input class="inp money" id="eHpp" inputmode="numeric" value="${fm(EP.hpp)}" oninput="fmtMoney(this)"></div>
+  </div>
+  <div class="fl" style="justify-content:space-between;margin-top:14px">Grup Pilihan <span class="muted" style="font-weight:500">· ketuk untuk pakai</span><div class="sp"></div>
+    <button class="link" onclick="syncEP();editGrup(null,true)">${ic('plus', 14)} Grup baru</button></div>
+  ${D.grup.length ? `<div class="chips">${D.grup.map(g => `<label class="opt chk"><input type="checkbox" class="eGrp" value="${g.id}" ${EP.grup.includes(g.id) ? 'checked' : ''}>
+      <span>${esc(g.nama)}<small style="display:block;font-weight:500">${esc(g.opsi.slice(0, 3).map(o => o.nama).join(', '))}${g.opsi.length > 3 ? ', …' : ''}</small></span></label>`).join('')}</div>`
+    : `<div class="note">Belum ada grup. Tekan "+ Grup baru" untuk membuat (misal Topping).</div>`}
+  <div class="row" style="gap:24px;margin-top:10px">${tog('eAktif', EP.aktif !== false, 'Aktif')}</div>
+  ${outletPick(EP.outlets)}
+  <div class="mf"><button class="btn pri lg grow" onclick="saveEP()">Simpan</button></div>`);
+}
+function syncEP(){
+  EP.nama = $('#eNama').value.trim(); EP.kategori = $('#eKat').value.trim();
+  EP.harga = num($('#eHarga').value); EP.hpp = num($('#eHpp').value);
+  EP.aktif = $('#eAktif').checked;
+  const on = new Set([...document.querySelectorAll('#mbox .eGrp:checked')].map(x => x.value));
+  EP.grup = D.grup.map(g => g.id).filter(id => on.has(id));
+  EP.outlets = [...document.querySelectorAll('#mbox .eOut:checked')].map(x => x.value);
+}
+function saveEP(){
+  syncEP();
+  if (!EP.nama) return toast('Nama wajib diisi', 'bad');
+  if (!EP.harga) return toast('Harga wajib diisi', 'bad');
+  delete EP._new; upsert(D.produk, EP); dirty(); closeModal(); vProduk();
+}
+
+/* =====================================================
+   MASTER BAHAN
+   ===================================================== */
+function vBahan(){
+  $('#main').innerHTML = `<div class="bar"><h2>Master Bahan</h2><span class="chip muted">${D.bahan.length}</span></div>
+  <div class="qadd"><input id="bNew" class="inp" placeholder="Nama bahan baru" onkeydown="if(event.key==='Enter')quickBahan()"><button class="btn pri" onclick="quickBahan()">${ic('plus', 18)} Tambah</button></div>
+  ${D.bahan.length ? `<div class="card tw"><table class="tbl"><thead><tr><th>Bahan</th><th>Satuan</th><th class="r">Stok Min.</th><th>Outlet</th><th></th></tr></thead><tbody>
+    ${D.bahan.map(b => `<tr><td><b>${esc(b.nama)}</b></td><td class="muted">${esc(b.satuan || '–')}</td><td class="r">${fq(b.min || 0)}</td>
+      <td>${(b.outlets || []).length ? b.outlets.map(id => outletById(id)).filter(Boolean).map(o => `<span class="badge">${esc(o.nama)}</span>`).join(' ') : '<span class="badge pri">Semua</span>'}</td>
+      <td class="r nowrap"><button class="icon-btn" onclick="editBahan('${b.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('bahan','${b.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
+  </tbody></table></div>` : empty('layers', 'Belum ada bahan')}`;
+  setTimeout(() => $('#bNew') && $('#bNew').focus(), 50);
+}
+function quickBahan(){
+  const n = $('#bNew').value.trim(); if (!n) return;
+  if (D.bahan.some(b => b.nama.toLowerCase() === n.toLowerCase())) return toast('Sudah ada', 'warn');
+  D.bahan.push({ id: uid(), nama: n, satuan: '', min: 0, outlets: [] }); dirty(); vBahan();
+}
+function editBahan(id){
+  const b = D.bahan.find(x => x.id === id);
+  formModal('Edit Bahan', b, [['nama', 'Nama', 'wide'], ['satuan', 'Satuan', '', 'cth: liter, pcs'], ['min', 'Stok minimum (menipis)', 'money'], ['outlets', '', 'outlets']],
+    o => { if (!o.nama) return 'Nama wajib diisi'; upsert(D.bahan, o); dirty(); vBahan() });
+}
+
+/* =====================================================
+   OUTLET & AKUN
+   ===================================================== */
+function vOutlet(){
+  $('#main').innerHTML = `<div class="stack">
+  <div class="card"><div class="ch"><b>Outlet</b><span class="badge pri">${D.outlets.length}</span><div class="sp"></div><button class="btn pri" onclick="editOutlet()">${ic('plus', 18)} Outlet</button></div>
+    ${D.outlets.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Nama</th><th>Kode</th><th>Tab Sheets</th><th></th></tr></thead><tbody>
+    ${D.outlets.map(o => `<tr><td><b>${esc(o.nama)}</b></td><td><span class="badge">${esc(o.kode)}</span></td><td class="muted">${esc(o.nama)}</td>
+      <td class="r nowrap"><button class="icon-btn" onclick="editOutlet('${o.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delOutlet('${o.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
+    </tbody></table></div>` : empty('store', 'Belum ada outlet')}</div>
+  <div class="card"><div class="ch"><b>Akun Karyawan</b><span class="badge pri">${D.users.length}</span><div class="sp"></div><button class="btn pri" onclick="editUser()" ${D.outlets.length ? '' : 'disabled'}>${ic('plus', 18)} Akun</button></div>
+    ${D.users.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Nama</th><th>Outlet</th><th>Password</th><th></th></tr></thead><tbody>
+    ${D.users.map(u => `<tr><td><b>${esc(u.nama)}</b></td><td>${esc((outletById(u.outletId) || {}).nama || '–')}</td><td class="muted">••••</td>
+      <td class="r nowrap"><button class="icon-btn" onclick="editUser('${u.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('users','${u.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
+    </tbody></table></div>` : empty('user', 'Belum ada akun')}</div>
+  <div class="card pad row"><b>${ic('key', 18)} PIN Owner</b><div class="sp"></div><button class="btn" onclick="editOwnerPin()">Ubah PIN</button></div>
+  </div>`;
+}
+function editOutlet(id){
+  const nextNo = D.outlets.reduce((a, o) => Math.max(a, o.no || 0), 0) + 1;
+  const o = D.outlets.find(x => x.id === id) || { id: uid(), no: nextNo, nama: '', kode: 'OUT' + nextNo };
+  formModal(id ? 'Edit Outlet' : 'Outlet Baru', o, [['nama', 'Nama Outlet', 'wide'], ['kode', 'Kode No. Pesanan', 'wide', 'OUT1'], ['wa', 'ID Grup WA (opsional)', 'wide', '120363…@g.us · kosong = grup utama']], x => {
+    if (!x.nama) return 'Nama wajib diisi';
+    x.kode = (x.kode || 'OUT' + x.no).toUpperCase().replace(/\s+/g, '');
+    upsert(D.outlets, x);
+    if (!S.outletId){ S.outletId = x.id; setSes(S) }
+    dirty(); vOutlet();
+  });
+}
+function delOutlet(id){
+  confirmBox('Hapus outlet & akun karyawannya?', () => {
+    D.outlets = D.outlets.filter(o => o.id !== id); D.users = D.users.filter(u => u.outletId !== id);
+    if (S.outletId === id){ S.outletId = (D.outlets[0] && D.outlets[0].id) || ''; setSes(S) }
+    dirty(); vOutlet();
+  }, true);
+}
+function editUser(id){
+  const u = D.users.find(x => x.id === id) || { id: uid(), nama: '', outletId: S.outletId || D.outlets[0].id, pin: '' };
+  formModal(id ? 'Edit Akun' : 'Akun Baru', u, [['nama', 'Nama (dipakai saat login)', 'wide'], ['outletId', 'Outlet', 'select', D.outlets.map(o => [o.id, o.nama])], ['pin', 'Password', 'pin', 'minimal 4 karakter']], x => {
+    if (!x.nama) return 'Nama wajib diisi';
+    if (String(x.pin).length < 4) return 'Password minimal 4 karakter';
+    if (D.users.some(y => y.id !== x.id && y.outletId === x.outletId && y.nama.trim().toLowerCase() === x.nama.trim().toLowerCase())) return 'Nama sudah dipakai di outlet ini';
+    upsert(D.users, x); dirty(); vOutlet();
+  });
+}
+function editOwnerPin(){
+  formModal('PIN Owner', { pin: '' }, [['pin', 'PIN baru', 'pin', '4–8 angka']], x => {
+    if (!/^\d{4,8}$/.test(x.pin)) return 'PIN 4–8 angka';
+    D.set.ownerPin = x.pin; dirty(); toast('PIN diubah');
+  });
+}
+
+/* =====================================================
+   PENGATURAN SHEETS
+   ===================================================== */
+function vSet(){
+  $('#main').innerHTML = `<div class="stack">
+  <div class="card pad"><h3 class="ct">${ic('print', 18)} Struk</h3>
+    <div class="grid2" style="margin:0;align-items:start">
+      <div>
+        <label class="fl">Nama Usaha</label><input id="sNama" class="inp" value="${esc(D.set.nama)}" oninput="prevStruk()">
+        <label class="fl">Header <span class="muted" style="font-weight:500">· 1 baris = 1 enter</span></label>
+        <textarea id="sHead" class="inp" rows="3" placeholder="Jl. Merdeka No. 10&#10;WA 0812-xxxx-xxxx&#10;IG @namausaha" oninput="prevStruk()">${esc(D.set.header)}</textarea>
+        <label class="fl">Footer</label>
+        <textarea id="sFoot" class="inp" rows="3" placeholder="Terima kasih&#10;WiFi: tehku / 12345678" oninput="prevStruk()">${esc(D.set.footer)}</textarea>
+        <label class="tog" style="margin-top:10px"><input type="checkbox" id="sOut" ${D.set.showOutlet !== false ? 'checked' : ''} onchange="prevStruk()"><span></span>Tampilkan nama outlet</label>
+        <div class="mf"><button class="btn" onclick="tesStruk()">${ic('print', 18)} Tes Cetak</button><button class="btn pri grow" onclick="simpanStruk()">Simpan</button></div>
+      </div>
+      <div><label class="fl">Pratinjau</label><div id="sPrev"></div></div>
+    </div>
+  </div>
+  <div class="card pad"><h3 class="ct">${ic('sheet', 18)} Google Sheets</h3>
+    <label class="fl">URL Web App</label><input id="sUrl" class="inp" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(D.set.gasUrl)}">
+    <label class="fl">Kunci API (opsional)</label><input id="sKey" class="inp" value="${esc(D.set.apiKey)}">
+    <div class="mf"><button class="btn" onclick="tesKoneksi()">Tes</button><button class="btn pri grow" onclick="simpanSet()">Simpan</button></div>
+  </div>
+  <div class="card pad"><h3 class="ct">${ic('cloud', 18)} Sinkron <span class="badge ${D.queue.length ? 'warn' : 'ok'}">${D.queue.length} antre</span></h3>
+    <div class="row"><button class="btn" onclick="flush().then(vSet)">${ic('up', 18)} Kirim antrean</button>
+    <button class="btn" onclick="pushMaster()">${ic('up', 18)} Kirim master</button>
+    <button class="btn" onclick="confirmBox('Ganti menu, bahan, outlet & akun di perangkat ini dengan data dari Sheets?',()=>pullMaster())">${ic('down', 18)} Ambil master</button></div>
+  </div>
+  <div class="card pad"><h3 class="ct">Data</h3>
+    <div class="row"><button class="btn pri inst ${INSTALL ? '' : 'hide'}" onclick="pasang()">${ic('down', 18)} Pasang Aplikasi</button>
+    <button class="btn" onclick="exportData()">${ic('down', 18)} Backup</button>
+    <label class="btn">${ic('up', 18)} Restore<input type="file" accept=".json" hidden onchange="importData(this)"></label>
+    <div class="sp"></div>
+    <button class="btn" onclick="seed()">Isi Data Contoh</button>
+    <button class="btn danger" onclick="confirmBox('Hapus SEMUA data di perangkat ini?',()=>{localStorage.removeItem(K);localStorage.removeItem(K+'_ses');location.reload()},true)">${ic('trash', 18)} Reset</button></div>
+  </div></div>`;
+  prevStruk();
+}
+const formStruk = () => Object.assign({}, D.set, { nama: $('#sNama').value.trim() || 'Kasir', header: $('#sHead').value, footer: $('#sFoot').value, showOutlet: $('#sOut').checked });
+const contohTrx = () => ({ no: 'OUT1-S1-A001', waktu: new Date().toISOString(), outlet: (curOutlet() || {}).nama || 'Outlet', kasir: S.nama, shift: curShift() || 1, metode: 'Tunai', total: 23000, diterima: 25000, kembali: 2000,
+  items: [{ nama: 'Contoh Menu', varian: 'Large', topping: ['Boba'], request: [], catatan: '', qty: 1, harga: 23000 }] });
+function prevStruk(){ const el = $('#sPrev'); if (el) el.innerHTML = strukHtml(contohTrx(), formStruk()) }
+function simpanStruk(){ Object.assign(D.set, formStruk()); dirty(); toast('Struk tersimpan'); flush() }
+async function tesStruk(){
+  const st = formStruk(), t = contohTrx();
+  try{
+    if (PS.mode === 'browser'){ $('#struk').innerHTML = strukHtml(t, st); return window.print() }
+    if (PS.mode === 'rawbt') return rawbt(tiketCust(t, st));
+    await bleWrite('cust', tiketCust(t, st));
+  }catch(e){ toast(e.message || 'Gagal cetak', 'bad') }
+}
+function simpanSet(){
+  D.set.gasUrl = $('#sUrl').value.trim(); D.set.apiKey = $('#sKey').value.trim();
+  save(); renderTop(); toast('Tersimpan'); flush();          // URL bukan data master → tidak memicu kirim master
+}
+async function tesKoneksi(){
+  const u = $('#sUrl').value.trim(); if (!u) return toast('URL kosong', 'bad');
+  try{ const j = await (await fetch(u + '?action=ping')).json(); j.ok ? toast('Terhubung · ' + j.name) : toast('Gagal', 'bad') }
+  catch(e){ toast('Gagal terhubung', 'bad') }
+}
+function exportData(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], { type: 'application/json' }));
+  a.download = 'kasir-backup-' + today() + '.json'; a.click();
+}
+function importData(inp){
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try{ const d = JSON.parse(r.result); localStorage.setItem(K, JSON.stringify(d)); location.reload() }catch(e){ toast('File tidak valid', 'bad') } };
+  r.readAsText(f);
+}
+function seed(){
+  confirmBox('Ganti master dengan data contoh?', () => {
+    const o1 = { id: uid(), no: 1, kode: 'OUT1', nama: 'Outlet Pusat' }, o2 = { id: uid(), no: 2, kode: 'OUT2', nama: 'Outlet Kampus' };
+    D.outlets = [o1, o2];
+    D.users = [{ id: uid(), nama: 'Andi', outletId: o1.id, pin: '1111' }, { id: uid(), nama: 'Sari', outletId: o2.id, pin: '2222' }];
+    const G = (nama, jenis, wajib, multi, opsi) => ({ id: uid(), nama, jenis, wajib, multi, opsi: opsi.map(([nama, harga = 0, hpp = 0]) => ({ nama, harga, hpp })) });
+    const gU = G('Ukuran', 'varian', true, false, [['Regular'], ['Large', 5000, 2000]]);
+    const gT = G('Topping', 'topping', false, true, [['Boba', 3000, 1000], ['Cheese Foam', 5000, 2000], ['Jelly', 3000, 800], ['Extra Shot', 5000, 2500]]);
+    const gG = G('Gula', 'request', false, false, [['Less Sugar'], ['Normal Sugar'], ['No Sugar']]);
+    const gE = G('Es', 'request', false, false, [['Less Ice'], ['No Ice'], ['Hangat']]);
+    D.grup = [gU, gT, gG, gE]; D.grupV = 1; D.topping = [];
+    const minum = [gU.id, gT.id, gG.id, gE.id];
+    const P = (nama, kategori, harga, hpp, grup = []) => ({ id: uid(), nama, kategori, harga, hpp, grup, outlets: [], aktif: true });
+    D.produk = [P('Thai Tea', 'Minuman', 15000, 6000, minum), P('Green Tea', 'Minuman', 15000, 6500, minum), P('Kopi Susu', 'Minuman', 18000, 7000, minum),
+      P('Coklat', 'Minuman', 16000, 6500, minum), P('Es Teh', 'Minuman', 6000, 1500, [gG.id, gE.id]), P('Air Mineral', 'Minuman', 5000, 2500),
+      P('Roti Bakar', 'Makanan', 15000, 6000), P('Kentang Goreng', 'Makanan', 14000, 5500)];
+    D.bahan = ['Susu UHT', 'Kental Manis', 'Gula Cair', 'Bubuk Thai Tea', 'Bubuk Green Tea', 'Kopi', 'Coklat Bubuk', 'Boba', 'Cup 16oz', 'Sedotan', 'Es Batu', 'Roti']
+      .map(nama => ({ id: uid(), nama, satuan: '', outlets: [] }));
+    D.stok = {}; S.outletId = o1.id; setSes(S);
+    dirty(); toast('Data contoh terisi'); vSet();
+  });
+}
+
+/* ---------- start ---------- */
+/* ---------- offline: service worker + pasang ke layar utama ---------- */
+let INSTALL = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL = e; document.querySelectorAll('.inst').forEach(b => b.classList.remove('hide')) });
+addEventListener('appinstalled', () => { INSTALL = null; document.querySelectorAll('.inst').forEach(b => b.classList.add('hide')); toast('Aplikasi terpasang') });
+function pasang(){ if (!INSTALL) return; INSTALL.prompt(); INSTALL = null; document.querySelectorAll('.inst').forEach(b => b.classList.add('hide')) }
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/googleusercontent|script\.google/.test(location.host)){
+  const adaVersiLama = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // Versi baru terpasang → muat ulang otomatis sekali (kecuali sedang ada pesanan di keranjang)
+  let sudahMuat = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!adaVersiLama || sudahMuat) return; sudahMuat = true;
+    if (CART.length) return toast('Versi baru siap · buka ulang aplikasi setelah transaksi', 'warn');
+    location.reload();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}) });
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+(function boot(){
+  migrateGrup();
+  if (S && (S.role === 'owner' || curOutlet())){ VIEW = isOwner() ? 'dash' : 'kasir'; showApp() } else { setSes(null); showLogin() }
+  setInterval(() => { flush(); if (S && VIEW === 'kasir' && document.visibilityState !== 'hidden') syncSesi() }, 30000);
+  addEventListener('online', () => { NETBAD = 0; flush() }); addEventListener('offline', updSync);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) flush() });
+  flush(); tryReconnect();
+})();
+</script>
+</body>
+</html>
