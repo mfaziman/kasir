@@ -342,7 +342,7 @@ const isOwner = () => S && S.role === 'owner';
 const outletById = id => D.outlets.find(o => o.id === id);
 const curOutlet = () => S && outletById(S.outletId);
 let VIEW = 'kasir', CART = [], PAY = 'Tunai', CASH = 0, CAT = 'Semua', Q = '', PTAB = 'menu', DASHDATE = today(), DSRC = null;
-let LROLE = 'karyawan', LOUT = '', RDATE = '', RSHIFT = 0, RLIST = [], RC = {}, CUR = null;
+let LROLE = 'karyawan', LOUT = localStorage.getItem(K + '_lout') || '', LSHIFT = 0, RDATE = '', RSHIFT = 0, RLIST = [], RC = {}, CUR = null;
 
 /* ---------- toast & modal ---------- */
 function toast(t, c = 'ok'){ const el = $('#toast'); el.textContent = t; el.className = 'show ' + c; clearTimeout(el._t); el._t = setTimeout(() => el.className = '', 2300) }
@@ -360,29 +360,50 @@ function fmtMoney(el){ const v = num(el.value); el.value = v ? v.toLocaleString(
 /* =====================================================
    LOGIN
    ===================================================== */
+// Saran shift di halaman login: ikut shift yang sedang buka, atau Shift 2 bila Shift 1 hari ini sudah ditutup
+function sugShift(oid){
+  const x = D.sesi[oid];
+  if (x && x.status === 'open') return x.shift;
+  if (x && x.status === 'closed' && x.date === today() && x.shift === 1) return 2;
+  return 1;
+}
+const namaOutlet = oid => D.users.filter(u => u.outletId === oid).map(u => `<option value="${esc(u.nama)}">`).join('');
+function loutChange(){
+  const oid = $('#lout').value; LOUT = oid;
+  if ($('#lnamaL')) $('#lnamaL').innerHTML = namaOutlet(oid);
+  if (LROLE === 'karyawan'){ LSHIFT = sugShift(oid); document.querySelectorAll('#lshift button').forEach(b => b.classList.toggle('on', +b.dataset.s === LSHIFT)) }
+}
 function showLogin(){
   $('#app').classList.add('hide');
   const L = $('#login'); L.classList.remove('hide');
+  if (!D.outlets.some(o => o.id === LOUT)) LOUT = (D.outlets[0] && D.outlets[0].id) || '';
+  const kry = LROLE === 'karyawan';
+  if (kry && !LSHIFT) LSHIFT = sugShift(LOUT);
   const opts = D.outlets.map(o => `<option value="${o.id}" ${o.id === LOUT ? 'selected' : ''}>${esc(o.nama)}</option>`).join('');
   L.innerHTML = `<div class="lg-card">
     <div class="brand">${ic('cart', 26)}</div>
     <h1>${esc(D.set.nama || 'Kasir')}</h1>
     <div class="seg">
-      <button class="${LROLE === 'karyawan' ? 'on' : ''}" onclick="LOUT=$('#lout').value;LROLE='karyawan';showLogin()">Karyawan</button>
-      <button class="${LROLE === 'owner' ? 'on' : ''}" onclick="LOUT=$('#lout').value;LROLE='owner';showLogin()">Owner</button>
+      <button class="${kry ? 'on' : ''}" onclick="LROLE='karyawan';LSHIFT=0;showLogin()">Karyawan</button>
+      <button class="${!kry ? 'on' : ''}" onclick="LROLE='owner';showLogin()">Owner</button>
     </div>
     <label class="fl">Outlet</label>
-    <select id="lout" class="inp">${LROLE === 'owner' ? '<option value="">Semua outlet</option>' : ''}${opts || (LROLE === 'karyawan' ? '<option value="">Belum ada outlet</option>' : '')}</select>
-    <label class="fl">PIN</label>
-    <input id="lpin" class="inp pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter')doLogin()">
-    <button class="btn pri lg full" style="margin-top:8px" onclick="doLogin()">Masuk</button>
+    <select id="lout" class="inp" onchange="loutChange()">${!kry ? '<option value="">Semua outlet</option>' : ''}${opts || (kry ? '<option value="">Belum ada outlet</option>' : '')}</select>
+    ${kry ? `<label class="fl">Nama</label>
+    <input id="lnama" class="inp" list="lnamaL" autocomplete="off" placeholder="Nama Anda" value="${esc(localStorage.getItem(K + '_lnama') || '')}" onkeydown="if(event.key==='Enter')$('#lpin').focus()">
+    <datalist id="lnamaL">${namaOutlet(LOUT)}</datalist>` : ''}
+    <label class="fl">${kry ? 'Password' : 'PIN Owner'}</label>
+    <input id="lpin" class="inp pin" type="password" maxlength="20" placeholder="••••" onkeydown="if(event.key==='Enter')doLogin()">
+    ${kry ? `<label class="fl">Shift</label>
+    <div class="seg" id="lshift">${[1, 2].map(n => `<button data-s="${n}" class="${LSHIFT === n ? 'on' : ''}" onclick="LSHIFT=${n};document.querySelectorAll('#lshift button').forEach(b=>b.classList.toggle('on',+b.dataset.s===LSHIFT))">Shift ${n}</button>`).join('')}</div>` : ''}
+    <button class="btn pri lg full" style="margin-top:10px" onclick="doLogin()">Masuk</button>
     <div class="lg-foot">
-      ${LROLE === 'owner' && D.set.ownerPin === '1234' ? '<span class="badge pri">PIN awal 1234</span>' : '<span></span>'}
+      ${!kry && D.set.ownerPin === '1234' ? '<span class="badge pri">PIN awal 1234</span>' : '<span></span>'}
       <button class="link" onclick="connectModal()">${ic('cloud', 16)} ${D.set.gasUrl ? 'Sinkron data' : 'Hubungkan Sheets'}</button>
     </div>
     <button class="btn full inst ${INSTALL ? '' : 'hide'}" onclick="pasang()">${ic('down', 18)} Pasang Aplikasi</button>
   </div>`;
-  setTimeout(() => $('#lpin') && $('#lpin').focus(), 60);
+  setTimeout(() => { const f = kry && !$('#lnama').value ? $('#lnama') : $('#lpin'); f && f.focus() }, 60);
 }
 function doLogin(){
   const oid = $('#lout').value, pin = $('#lpin').value.trim();
@@ -392,13 +413,38 @@ function doLogin(){
     VIEW = 'dash';
   } else {
     if (!oid) return toast('Belum ada outlet', 'bad');
-    const u = D.users.find(u => u.outletId === oid && String(u.pin) === pin);
-    if (!u){ $('#lpin').value = ''; return toast('PIN salah', 'bad') }
+    const nama = $('#lnama').value.trim();
+    if (!nama){ $('#lnama').focus(); return toast('Isi nama Anda', 'bad') }
+    if (!pin){ $('#lpin').focus(); return toast('Isi password', 'bad') }
+    if (!LSHIFT) return toast('Pilih shift', 'bad');
+    const u = D.users.find(u => u.outletId === oid && u.nama.trim().toLowerCase() === nama.toLowerCase());
+    if (!u){ $('#lnama').focus(); return toast('Nama tidak terdaftar di outlet ini', 'bad') }
+    if (String(u.pin) !== pin){ $('#lpin').value = ''; $('#lpin').focus(); return toast('Password salah', 'bad') }
     setSes({ role: 'karyawan', nama: u.nama, outletId: oid, userId: u.id });
+    localStorage.setItem(K + '_lnama', u.nama);
     VIEW = 'kasir';
     if (D.set.gasUrl) pullMaster(true);
   }
+  localStorage.setItem(K + '_lout', oid);
   LOUT = oid; CART = []; CASH = 0; HOLD_ID = null; DSRC = null; RDATE = ''; RSHIFT = 0; RC = {}; showApp();
+  if (LROLE === 'karyawan') masukShift(LSHIFT);
+}
+// Setelah login karyawan: gabung ke shift yang dipilih, atau buka otomatis
+async function masukShift(n){
+  const o = curOutlet(); if (!o) return;
+  if (D.set.gasUrl && navigator.onLine) await Promise.race([fetchShift(o), sleep(4000)]);
+  lastSF = Date.now();
+  const cur = curSesi();
+  if (cur){
+    renderTop();
+    if (cur.shift === n){ toast(`Masuk Shift ${n}`); return go('kasir') }
+    toast(`Shift ${cur.shift} belum ditutup. Tutup dulu di Closing.`, 'warn'); return go('closing');
+  }
+  const base = `${o.no}-${today()}-S${n}`, last = D.sesi[o.id];
+  const sids = [...(D.closedSids[o.id] || []), ...D.closing.map(c => c.sid), last && last.status === 'closed' ? last.sid : ''];
+  if (sids.some(x => x && (x === base || String(x).indexOf(base + '-') === 0)))
+    return confirmBox(`Shift ${n} hari ini sudah ditutup.<br>Buka Shift ${n} lagi?`, () => bukaShift(n));
+  bukaShift(n);
 }
 async function logout(force){
   if (CART.length) return confirmBox('Keranjang belum dibayar. Tetap keluar?', () => { CART = []; logout() }, true);
@@ -406,7 +452,7 @@ async function logout(force){
     if (navigator.onLine){ toast('Mengirim perubahan…', 'warn'); await pushMaster(true) }
     if (D.masterDirty) return confirmBox('Perubahan menu/data belum terkirim ke Sheets (tetap aman di HP ini & terkirim otomatis saat online). Tetap keluar?', () => logout(true));
   }
-  setSes(null); showLogin();
+  setSes(null); LSHIFT = 0; showLogin();
 }
 function connectModal(){
   openModal(`<div class="mh"><h3>Hubungkan Sheets</h3>${xbtn()}</div>
@@ -553,21 +599,32 @@ async function flush(){
 }
 function masterObj(){ return { outlets: D.outlets, users: D.users, produk: D.produk, topping: D.topping, grup: D.grup, grupV: D.grupV, bahan: D.bahan, set: { nama: D.set.nama, ownerPin: D.set.ownerPin, header: D.set.header, footer: D.set.footer, showOutlet: D.set.showOutlet }, v: Date.now() } }
 let pushing = false;
-async function pushMaster(silent){
+// Kirim master dengan pengaman: Sheets menolak bila datanya lebih baru dari yang terakhir diambil perangkat ini
+let conflictWarned = false;
+async function pushMaster(silent, force){
   if (!D.set.gasUrl) return silent || toast('Isi URL Sheets dulu', 'warn');
   if (pushing) return; pushing = true;
   try{
-    const j = await post({ action: 'saveMaster', master: masterObj() });
+    const j = await post({ action: 'saveMaster', master: masterObj(), base: D.masterBase || 0, force: !!force });
+    if (!j.ok && j.err === 'conflict'){
+      pushing = false;
+      if (silent){ if (!conflictWarned){ conflictWarned = true; toast('Data menu di Sheets berbeda dengan perangkat ini. Buka menu Sheets untuk memilih.', 'warn') } return }
+      return confirmBox(`Data menu/bahan di Sheets <b>berbeda</b> dengan perangkat ini.<br><br>Timpa Sheets dengan data <b>perangkat ini</b> (${D.produk.length} menu, ${D.bahan.length} bahan)?<br><span class="muted" style="font-size:13px">Pilih Batal lalu "Ambil master" bila data yang benar ada di Sheets.</span>`, () => pushMaster(false, true), true);
+    }
     if (!j.ok) throw new Error(j.err);
-    D.masterDirty = false; save(); renderTop(); silent || toast('Master terkirim');
+    D.masterDirty = false; D.masterBase = j.v || Date.now(); conflictWarned = false; save(); renderTop(); silent || toast('Master terkirim');
   }catch(e){ silent || toast(navigator.onLine ? 'Gagal: ' + (e.message || e) : 'Offline · terkirim otomatis nanti', 'warn') }
   pushing = false;
 }
-async function pullMaster(silent){
+async function pullMaster(silent, force){
   // Jangan pernah menimpa perubahan Owner yang belum terkirim: kirim dulu, baru ambil
-  if (D.masterDirty){
+  if (D.masterDirty && !force){
     await pushMaster(true);
-    if (D.masterDirty){ if (!silent) toast('Ada perubahan di HP ini yang belum terkirim. Coba lagi saat sinyal bagus.', 'warn'); return false }
+    if (D.masterDirty){
+      if (silent) return false;
+      confirmBox(`Perangkat ini punya perubahan menu/bahan yang <b>belum terkirim</b>.<br><br>Ambil data dari Sheets dan <b>buang</b> perubahan di perangkat ini?`, () => pullMaster(false, true), true);
+      return false;
+    }
   }
   try{
     const r = await fetch(D.set.gasUrl + '?action=master&key=' + encodeURIComponent(D.set.apiKey || ''));
@@ -575,7 +632,7 @@ async function pullMaster(silent){
     if (!j.ok || !j.master) throw new Error(j.err || 'Master belum ada');
     const m = j.master;
     ['outlets','users','produk','topping','grup','bahan'].forEach(k => D[k] = m[k] || []);
-    D.grupV = m.grupV || 0; migrateGrup();
+    D.grupV = m.grupV || 0; migrateGrup(); D.masterBase = +m.v || 0;
     Object.assign(D.set, m.set || {});
     D.masterDirty = false; save();
     if (!silent) toast('Data diperbarui');
@@ -1242,7 +1299,9 @@ function tutupShift(){
   confirmBox(`Tutup Shift ${CL.ses.shift}?<br><span class="badge ${STATC[CL.status]}">${CL.status} ${rp(CL.sel)}</span>`, () => {
     const o = curOutlet(), r = CL.r, ses = CL.ses;
     const porsi = {};
-    D.trx.filter(t => t.sid === ses.sid).forEach(t => t.items.forEach(i => porsi[i.nama] = (porsi[i.nama] || 0) + i.qty));
+    let trxShift = D.trx.filter(t => t.sid === ses.sid);
+    if (!trxShift.length) trxShift = D.trx.filter(t => t.outletId === o.id && new Date(t.waktu) >= new Date(ses.openAt));   // cadangan
+    trxShift.forEach(t => t.items.forEach(i => porsi[i.nama] = (porsi[i.nama] || 0) + i.qty));
     const sisa = bahanOutlet(o.id).map(b => [b.nama, sisaOf(o.id, b.id), b.satuan || '', STL[stOf(o.id, b.id)]]);
     const c = Object.assign({
       id: uid(), waktu: new Date().toISOString(), outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama,
@@ -1306,6 +1365,8 @@ function lihatLaporan(sid){
   $('#lapSrc').innerHTML += ' <span class="badge">Mengambil data semua HP…</span>';
   getApi(`action=laporan&sid=${encodeURIComponent(sid)}&outletNo=${sid.split('-')[0]}`, 15000).then(j => {
     if (!$('#lapTxt')) return;
+    const porsiOf = t => +((/Porsi terjual: (\d+)/.exec(t || '') || [])[1] || 0);
+    if (j.ok && j.text && porsiOf(j.text) === 0 && porsiOf(lokal) > 0){ $('#lapSrc').innerHTML = '<span class="badge warn">Data perangkat ini</span>'; return }   // jangan ganti dengan porsi 0
     if (j.ok && j.text){ $('#lapTxt').value = j.text; $('#lapSrc').innerHTML = `<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span>` }
     else { $('#lapSrc').innerHTML = lokal ? '<span class="badge warn">Data perangkat ini</span>' : ''; kosong('Laporan belum tersinkron ke Sheets. Coba lagi sebentar.') }
   }).catch(() => { if ($('#lapSrc')) $('#lapSrc').innerHTML = lokal ? '<span class="badge warn">Data perangkat ini</span>' : ''; kosong('Gagal memuat. Coba lagi saat online.') });
@@ -1388,7 +1449,7 @@ function formModal(title, obj, fields, onSave){
     if (t === 'money') return `<div><label class="fl">${l}</label><input class="inp money" data-k="${k}" data-t="money" inputmode="numeric" value="${fm(v)}" oninput="fmtMoney(this)"></div>`;
     if (t === 'select') return `<div><label class="fl">${l}</label><select class="inp" data-k="${k}">${o.map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></div>`;
     if (t === 'outlets') return `<div class="f2">${outletPick(v)}</div>`;
-    return `<div class="${t === 'wide' ? 'f2' : ''}"><label class="fl">${l}</label><input class="inp" data-k="${k}" ${t === 'pin' ? 'inputmode="numeric" maxlength="8"' : ''} value="${esc(v ?? '')}" placeholder="${esc(o || '')}"></div>`;
+    return `<div class="${t === 'wide' || t === 'pin' ? 'f2' : ''}"><label class="fl">${l}</label><input class="inp" data-k="${k}" ${t === 'pin' ? 'maxlength="20" autocomplete="off"' : ''} value="${esc(v ?? '')}" placeholder="${esc(o || '')}"></div>`;
   }).join('')}</div><div class="mf"><button class="btn pri lg grow" onclick="fmSave()">Simpan</button></div>`, 'narrow');
   setTimeout(() => { const f = $('#mbox input'); f && f.focus() }, 60);
 }
@@ -1555,7 +1616,7 @@ function vOutlet(){
       <td class="r nowrap"><button class="icon-btn" onclick="editOutlet('${o.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delOutlet('${o.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
     </tbody></table></div>` : empty('store', 'Belum ada outlet')}</div>
   <div class="card"><div class="ch"><b>Akun Karyawan</b><span class="badge pri">${D.users.length}</span><div class="sp"></div><button class="btn pri" onclick="editUser()" ${D.outlets.length ? '' : 'disabled'}>${ic('plus', 18)} Akun</button></div>
-    ${D.users.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Nama</th><th>Outlet</th><th>PIN</th><th></th></tr></thead><tbody>
+    ${D.users.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Nama</th><th>Outlet</th><th>Password</th><th></th></tr></thead><tbody>
     ${D.users.map(u => `<tr><td><b>${esc(u.nama)}</b></td><td>${esc((outletById(u.outletId) || {}).nama || '–')}</td><td class="muted">••••</td>
       <td class="r nowrap"><button class="icon-btn" onclick="editUser('${u.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('users','${u.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
     </tbody></table></div>` : empty('user', 'Belum ada akun')}</div>
@@ -1582,10 +1643,10 @@ function delOutlet(id){
 }
 function editUser(id){
   const u = D.users.find(x => x.id === id) || { id: uid(), nama: '', outletId: S.outletId || D.outlets[0].id, pin: '' };
-  formModal(id ? 'Edit Akun' : 'Akun Baru', u, [['nama', 'Nama', 'wide'], ['outletId', 'Outlet', 'select', D.outlets.map(o => [o.id, o.nama])], ['pin', 'PIN', 'pin', '4–8 angka']], x => {
+  formModal(id ? 'Edit Akun' : 'Akun Baru', u, [['nama', 'Nama (dipakai saat login)', 'wide'], ['outletId', 'Outlet', 'select', D.outlets.map(o => [o.id, o.nama])], ['pin', 'Password', 'pin', 'minimal 4 karakter']], x => {
     if (!x.nama) return 'Nama wajib diisi';
-    if (!/^\d{4,8}$/.test(x.pin)) return 'PIN 4–8 angka';
-    if (D.users.some(y => y.id !== x.id && y.outletId === x.outletId && y.pin === x.pin)) return 'PIN sudah dipakai di outlet ini';
+    if (String(x.pin).length < 4) return 'Password minimal 4 karakter';
+    if (D.users.some(y => y.id !== x.id && y.outletId === x.outletId && y.nama.trim().toLowerCase() === x.nama.trim().toLowerCase())) return 'Nama sudah dipakai di outlet ini';
     upsert(D.users, x); dirty(); vOutlet();
   });
 }
@@ -1623,7 +1684,7 @@ function vSet(){
   <div class="card pad"><h3 class="ct">${ic('cloud', 18)} Sinkron <span class="badge ${D.queue.length ? 'warn' : 'ok'}">${D.queue.length} antre</span></h3>
     <div class="row"><button class="btn" onclick="flush().then(vSet)">${ic('up', 18)} Kirim antrean</button>
     <button class="btn" onclick="pushMaster()">${ic('up', 18)} Kirim master</button>
-    <button class="btn" onclick="confirmBox('Timpa master di perangkat ini?',()=>pullMaster())">${ic('down', 18)} Ambil master</button></div>
+    <button class="btn" onclick="confirmBox('Ganti menu, bahan, outlet & akun di perangkat ini dengan data dari Sheets?',()=>pullMaster())">${ic('down', 18)} Ambil master</button></div>
   </div>
   <div class="card pad"><h3 class="ct">Data</h3>
     <div class="row"><button class="btn pri inst ${INSTALL ? '' : 'hide'}" onclick="pasang()">${ic('down', 18)} Pasang Aplikasi</button>
@@ -1650,7 +1711,7 @@ async function tesStruk(){
 }
 function simpanSet(){
   D.set.gasUrl = $('#sUrl').value.trim(); D.set.apiKey = $('#sKey').value.trim();
-  dirty(); toast('Tersimpan'); flush();
+  save(); renderTop(); toast('Tersimpan'); flush();          // URL bukan data master → tidak memicu kirim master
 }
 async function tesKoneksi(){
   const u = $('#sUrl').value.trim(); if (!u) return toast('URL kosong', 'bad');
