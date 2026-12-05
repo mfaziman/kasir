@@ -270,10 +270,10 @@ main.kasir{padding:0;overflow:hidden}
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '16';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const APP_V = '18';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
-  stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {},
+  stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
   masterDirty: false,
   set: { nama: 'Kasir', ownerPin: '1234', gasUrl: '', apiKey: '', header: '', footer: 'Terima kasih', showOutlet: true }
 };
@@ -520,6 +520,7 @@ async function fetchShift(o){
     if (j.dev) D.devCode[o.id] = j.dev;
     D.closedSids[o.id] = (j.closings || []).map(c => c.sid).filter(Boolean);
     if (j.stok) mergeStok(o, j.stok);
+    if (j.hapus) terapkanHapus(j.hapus);
     const loc = D.sesi[o.id];
     if (loc && loc.pending){ if (j.sesi && j.sesi.sid === loc.sid) D.sesi[o.id] = j.sesi }
     else D.sesi[o.id] = j.sesi || null;
@@ -897,7 +898,7 @@ function vRiwayat(force){
     if (VIEW !== 'riwayat' || RDATE !== date) return;
     const cl = RC[key];
     let list = cl ? cl.concat(local().filter(t => !t.synced)) : local();
-    list = list.slice().sort((a, b) => new Date(b.waktu) - new Date(a.waktu));
+    list = list.filter(t => !sudahDihapus(t)).sort((a, b) => new Date(b.waktu) - new Date(a.waktu));
     if (RSHIFT) list = list.filter(t => (+t.shift || 1) === RSHIFT);
     RLIST = list;
     const r = sumTrx(list);
@@ -950,7 +951,49 @@ function struk(t, lama){
   CUR = t;
   openModal(`<div class="mh">${lama ? '' : `<div class="okmark">${ic('check', 22)}</div>`}<h3>${esc(t.no)}</h3>${xbtn()}</div>${strukHtml(t)}
     <div class="mf"><button class="btn lg grow" onclick="printStruk(CUR,'cust')">${ic('print', 18)} Struk</button><button class="btn lg grow" onclick="printStruk(CUR,'dapur')">${ic('print', 18)} Dapur</button></div>
-    <button class="btn pri lg full" style="margin-top:8px" onclick="closeModal()">${lama ? 'Tutup' : 'Selesai'}</button>`, 'narrow');
+    <button class="btn pri lg full" style="margin-top:8px" onclick="closeModal()">${lama ? 'Tutup' : 'Selesai'}</button>
+    ${lama && isOwner() ? `<button class="btn lg full" style="margin-top:8px;color:var(--bad)" onclick="hapusTrx(CUR)">${ic('trash', 18)} Hapus Transaksi</button>` : ''}`, 'narrow');
+}
+
+/* ---------- hapus transaksi (khusus Owner) ---------- */
+const hapusKey = h => h.no + '|' + h.kasir + '|' + Math.round(+new Date(h.waktu) / 1000);
+const samaTrx = (a, b) => a.no === b.no && a.kasir === b.kasir && Math.abs(+new Date(a.waktu) - +new Date(b.waktu)) < 1500;
+const sudahDihapus = t => D.hapusLog.includes(hapusKey(t));
+function tandaiHapus(h){ const k = hapusKey(h); if (!D.hapusLog.includes(k)){ D.hapusLog.push(k); D.hapusLog = D.hapusLog.slice(-500) } }
+function terapkanHapus(list){                       // dari Sheets: transaksi yang dihapus Owner di perangkat lain
+  let ubah = false;
+  (list || []).forEach(h => { const n = D.trx.length; D.trx = D.trx.filter(x => !samaTrx(x, h)); if (D.trx.length !== n) ubah = true; tandaiHapus(h) });
+  save(); return ubah;
+}
+function shiftSudahTutup(t){
+  const oid = t.outletId || S.outletId, s = D.sesi[oid];
+  return !!t.sid && (D.closing.some(c => c.sid === t.sid) || (D.closedSids[oid] || []).includes(t.sid) || !!(s && s.sid === t.sid && s.status === 'closed'));
+}
+function hapusTrx(t){
+  if (!isOwner()) return;
+  openModal(`<div class="mh"><h3>Hapus ${esc(t.no)}?</h3>${xbtn()}</div>
+    <div class="row"><b style="font-size:18px">${rp(t.total)}</b><span class="muted">${fdt(t.waktu)} · ${esc(t.kasir)}</span></div>
+    <div class="cs">${esc(t.items.map(i => i.qty + '× ' + i.nama).join(', '))}</div>
+    ${shiftSudahTutup(t) ? `<div class="warnbox" style="margin:12px 0 0">${ic('wallet', 20)}<span>Shift ini sudah closing. Angka di laporan closing tidak ikut berubah.</span></div>` : ''}
+    <label class="fl">Alasan (opsional)</label><input id="hAl" class="inp" maxlength="80" placeholder="cth: salah input, uji coba">
+    <label class="fl">PIN Owner</label><input id="hPin" class="inp pin" type="password" maxlength="20" placeholder="••••" onkeydown="if(event.key==='Enter')$('#hOk').click()">
+    <div class="mf"><button class="btn grow" onclick="closeModal()">Batal</button><button class="btn danger grow" id="hOk">${ic('trash', 18)} Hapus</button></div>`, 'narrow');
+  $('#hOk').onclick = () => doHapus(t);
+  setTimeout(() => $('#hPin') && $('#hPin').focus(), 60);
+}
+function doHapus(t){
+  if ($('#hPin').value !== String(D.set.ownerPin)){ $('#hPin').value = ''; $('#hPin').focus(); return toast('PIN salah', 'bad') }
+  const o = outletById(t.outletId) || curOutlet();
+  const ids = new Set(D.trx.filter(x => samaTrx(x, t)).map(x => x.id));
+  D.trx = D.trx.filter(x => !samaTrx(x, t));
+  D.queue = D.queue.filter(q => !(q.type === 'trx' && ids.has(q.id)));     // belum terkirim → tidak jadi dikirim
+  tandaiHapus(t);
+  enqueue('hapus', { id: uid(), outletNo: o.no, outlet: o.nama, no: t.no, kasir: t.kasir, waktu: t.waktu, total: t.total,
+    items: t.items.map(i => i.qty + 'x ' + i.nama).join(', '), oleh: S.nama, alasan: $('#hAl').value.trim() });
+  save(); closeModal(); flush();
+  toast(`${t.no} dihapus`);
+  Object.keys(RC).forEach(k => { if (RC[k]) RC[k] = RC[k].filter(x => !samaTrx(x, t)) });
+  if (VIEW === 'riwayat') vRiwayat(); else if (VIEW === 'dash') vDash();
 }
 
 /* =====================================================
@@ -1309,7 +1352,8 @@ function tutupShift(){
       id: uid(), waktu: new Date().toISOString(), outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama,
       shift: ses.shift, sid: ses.sid, omzet: r.omzet, hpp: r.hpp, profit: r.profit, margin: r.margin, n: r.n,
       sys: { Tunai: r.Tunai, QRIS: r.QRIS, Transfer: r.Transfer }, selisih: CL.sel, status: CL.status,
-      porsi: Object.entries(porsi).sort((a, b) => b[1] - a[1]), sisa
+      porsi: Object.entries(porsi).sort((a, b) => b[1] - a[1]), sisa,
+      kasirList: [...new Set(trxShift.map(t => t.kasir).filter(Boolean))]
     }, f);
     D.closing.push(c); enqueue('closing', c);
     D.sesi[o.id] = Object.assign({}, ses, { status: 'closed', closedAt: c.waktu }); save();
@@ -1326,7 +1370,7 @@ function tutupShift(){
 
 /* ---------- laporan closing: tampilkan, salin, tempel ke grup WA ---------- */
 // Porsi terjual dari transaksi di HP ini: per ID shift, atau antara closing sebelumnya dan closing ini
-function porsiLokal(c){
+function trxLaporan(c){
   let L = D.trx.filter(t => t.sid && t.sid === c.sid);
   if (!L.length){
     const end = +new Date(c.waktu), d0 = new Date(c.waktu); d0.setHours(0, 0, 0, 0);
@@ -1334,9 +1378,13 @@ function porsiLokal(c){
     const start = prev.length ? Math.max(...prev) : +d0;
     L = D.trx.filter(t => t.outletId === c.outletId && +new Date(t.waktu) > start && +new Date(t.waktu) <= end);
   }
-  const m = {}; L.forEach(t => t.items.forEach(i => m[i.nama] = (m[i.nama] || 0) + i.qty));
+  return L;
+}
+function porsiLokal(c){
+  const m = {}; trxLaporan(c).forEach(t => t.items.forEach(i => m[i.nama] = (m[i.nama] || 0) + i.qty));
   return Object.entries(m).sort((a, b) => b[1] - a[1]);
 }
+const kasirLokal = c => [...new Set(trxLaporan(c).map(t => t.kasir).filter(Boolean))];
 function laporanText(c){
   const w = new Date(c.waktu);
   const tgl = w.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + z(w.getDate()) + '/' + z(w.getMonth() + 1) + '/' + w.getFullYear();
@@ -1345,7 +1393,8 @@ function laporanText(c){
     '*LAPORAN CLOSING*',
     `🏪 *${c.outlet}* · Shift ${c.shift}`,
     `📅 ${tgl} · ${fT(c.waktu)}`,
-    `👤 ${c.kasir}`,
+    `👤 Closing: ${c.kasir}`,
+    `👥 Kasir bertugas: ${(c.kasirList && c.kasirList.length ? c.kasirList : kasirLokal(c)).join(', ') || c.kasir}`,
     '',
     `💰 *Omzet: ${rp(c.omzet)}*`,
     `💵 Cash: ${rp(c.tunai)}`,
@@ -1732,7 +1781,7 @@ async function tesKoneksi(){
   try{
     const j = await (await fetch(u + '?action=ping')).json();
     if (!j.ok) return toast('Gagal', 'bad');
-    j.v === APP_V ? toast(`Terhubung · ${j.name} · Code.gs v${j.v} ✓`)
+    +j.v >= +APP_V ? toast(`Terhubung · ${j.name} · Code.gs v${j.v} ✓`)
       : toast(`Terhubung, tapi Code.gs ${j.v ? 'v' + j.v : 'versi lama'}. Perbarui Apps Script ke v${APP_V} (Deploy → New version)`, 'warn');
   }
   catch(e){ toast('Gagal terhubung', 'bad') }
