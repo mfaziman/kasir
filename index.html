@@ -270,7 +270,7 @@ main.kasir{padding:0;overflow:hidden}
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '15';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const APP_V = '16';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {},
@@ -1325,10 +1325,22 @@ function tutupShift(){
 }
 
 /* ---------- laporan closing: tampilkan, salin, tempel ke grup WA ---------- */
+// Porsi terjual dari transaksi di HP ini: per ID shift, atau antara closing sebelumnya dan closing ini
+function porsiLokal(c){
+  let L = D.trx.filter(t => t.sid && t.sid === c.sid);
+  if (!L.length){
+    const end = +new Date(c.waktu), d0 = new Date(c.waktu); d0.setHours(0, 0, 0, 0);
+    const prev = D.closing.filter(x => x.outletId === c.outletId && +new Date(x.waktu) < end).map(x => +new Date(x.waktu));
+    const start = prev.length ? Math.max(...prev) : +d0;
+    L = D.trx.filter(t => t.outletId === c.outletId && +new Date(t.waktu) > start && +new Date(t.waktu) <= end);
+  }
+  const m = {}; L.forEach(t => t.items.forEach(i => m[i.nama] = (m[i.nama] || 0) + i.qty));
+  return Object.entries(m).sort((a, b) => b[1] - a[1]);
+}
 function laporanText(c){
   const w = new Date(c.waktu);
   const tgl = w.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + z(w.getDate()) + '/' + z(w.getMonth() + 1) + '/' + w.getFullYear();
-  const P = c.porsi || [], tp = P.reduce((a, x) => a + x[1], 0);
+  const P = (c.porsi || []).length ? c.porsi : porsiLokal(c), tp = P.reduce((a, x) => a + x[1], 0);
   return [
     '*LAPORAN CLOSING*',
     `🏪 *${c.outlet}* · Shift ${c.shift}`,
@@ -1717,7 +1729,12 @@ function simpanSet(){
 }
 async function tesKoneksi(){
   const u = $('#sUrl').value.trim(); if (!u) return toast('URL kosong', 'bad');
-  try{ const j = await (await fetch(u + '?action=ping')).json(); j.ok ? toast('Terhubung · ' + j.name) : toast('Gagal', 'bad') }
+  try{
+    const j = await (await fetch(u + '?action=ping')).json();
+    if (!j.ok) return toast('Gagal', 'bad');
+    j.v === APP_V ? toast(`Terhubung · ${j.name} · Code.gs v${j.v} ✓`)
+      : toast(`Terhubung, tapi Code.gs ${j.v ? 'v' + j.v : 'versi lama'}. Perbarui Apps Script ke v${APP_V} (Deploy → New version)`, 'warn');
+  }
   catch(e){ toast('Gagal terhubung', 'bad') }
 }
 function exportData(){
