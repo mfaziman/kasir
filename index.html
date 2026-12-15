@@ -36,6 +36,7 @@ textarea.inp{height:auto;padding:10px 12px;resize:vertical;line-height:1.45}
 .rc-x{text-align:center;white-space:pre-line;font-size:12px}
 .btn{height:42px;padding:0 16px;border-radius:10px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--line);white-space:nowrap;transition:.1s}
 .btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+.btn.sm{height:34px;padding:0 12px;font-size:13px}
 .btn.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
 .btn.lg{height:52px;font-size:16px;border-radius:12px}
 .btn.full{width:100%}
@@ -77,7 +78,7 @@ textarea.inp{height:auto;padding:10px 12px;resize:vertical;line-height:1.45}
 .fl{font-size:12px;color:var(--muted);font-weight:600;margin:8px 0 4px;display:flex;align-items:center;gap:8px}
 
 /* ---------- layout ---------- */
-#app{display:flex;position:fixed;inset:0;overflow:hidden}
+#app{display:flex;position:fixed;top:0;right:0;bottom:0;left:0;overflow:hidden}
 #nav{width:86px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;flex-shrink:0;overflow-y:auto}
 #nav button{position:relative;width:70px;padding:10px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--muted)}
 #nav button.on{background:var(--pri-soft);color:var(--pri)}
@@ -134,7 +135,7 @@ main.kasir{padding:0;overflow:hidden}
 .hi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 
 /* ---------- modal ---------- */
-.modal{position:fixed;inset:0;background:rgba(20,25,40,.42);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(20,25,40,.42);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .sheet{background:#fff;border-radius:20px;width:100%;max-width:540px;max-height:90vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:6px;animation:up .18s ease-out}
 .sheet.narrow{max-width:380px}
 @keyframes up{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
@@ -145,7 +146,7 @@ main.kasir{padding:0;overflow:hidden}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .opt{min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:600;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
 .opt small{font-size:11px;color:var(--muted);font-weight:600}
-.opt.on,.opt.chk:has(input:checked){border-color:var(--pri);background:var(--pri-soft);color:var(--pri)}
+.opt.on,.opt.chk.on{border-color:var(--pri);background:var(--pri-soft);color:var(--pri)}
 .opt.chk{flex-direction:row;align-items:center;cursor:pointer;min-height:38px;padding:6px 12px}
 .opt.chk input{display:none}
 .okmark{width:40px;height:40px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;flex:0 0 auto!important}
@@ -206,6 +207,26 @@ main.kasir{padding:0;overflow:hidden}
 .tbl{width:100%;border-collapse:collapse}
 .tbl th{font-size:12px;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
 .tbl th.r{text-align:right}
+.tbl tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0;text-align:right;white-space:nowrap}
+.tbl tfoot td:first-child{text-align:left}
+em.nv{font-style:normal}.nbad{color:var(--bad)}
+.tbl .hb{background:#f0faf5;position:sticky;right:0;box-shadow:-6px 0 8px -6px rgba(0,0,0,.12)}.tbl tfoot .hb{background:#e3f5ec}.tbl th.hb{background:#f0faf5}
+.tbl.wide th,.tbl.wide td{padding:10px 10px;white-space:nowrap;font-size:13.5px}.tbl.wide th{font-size:12px}
+.stats.k{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}.stats.k .stat b{font-size:19px;overflow-wrap:anywhere}.stats.k .stat.big b{font-size:21px}
+.stat.big .nbad{color:#fff}
+.split{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eef0f4}.split i{display:block;height:100%}
+.talert{margin-bottom:12px;gap:12px;flex-wrap:wrap}.talert.warn{background:var(--warn-soft);border-color:#f3d9a8}.talert.bad{background:var(--bad-soft);border-color:#f5c2c4}
+.klist{display:flex;flex-direction:column;overflow:hidden}.klist button{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #f1f2f5;text-align:left;font-size:16px;width:100%}
+.klist button:last-child{border-bottom:0}.klist button:hover{background:#f7f9ff}.klist .sp{flex:1}.klist .muted{font-size:22px}
+.kav{width:36px;height:36px;border-radius:50%;background:var(--pri-soft);color:var(--pri);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0}
+.tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:#f7f9ff}
+.slipw{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.sl{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line);gap:12px}
+.sl span{display:flex;flex-direction:column;font-weight:600}.sl small{font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}
+.sl b{white-space:nowrap}.sl.tot{border:0;font-size:19px}.sl.tot b{font-size:22px;color:var(--ok)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rgd{gap:6px}.rgd .inp{width:auto}
+.seg.rg{overflow-x:auto;max-width:100%}.seg.rg button{white-space:nowrap}
 .tbl td{padding:11px 14px;border-bottom:1px solid #f1f2f5;vertical-align:middle}
 .tbl tr:last-child td{border-bottom:0}
 .tbl tr.off{opacity:.45}
@@ -274,12 +295,28 @@ main.kasir{padding:0;overflow:hidden}
 <div id="struk"></div>
 
 <script>
+/* ES5: tampilkan pesan bila browser terlalu lama untuk menjalankan aplikasi */
+window.__ok = false;
+window.__lama = function(msg){
+  if (window.__ok || document.getElementById('oldb')) return;
+  var m = navigator.userAgent.match(/Chrome\/(\d+)/), v = m ? m[1] : '?';
+  var d = document.createElement('div'); d.id = 'oldb';
+  d.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;background:#fff;z-index:999;padding:28px;font:16px/1.5 sans-serif;color:#1f2430');
+  d.innerHTML = '<h2 style="margin:0 0 10px">Browser perlu diperbarui</h2><p>Aplikasi kasir butuh <b>Google Chrome versi 70 atau lebih baru</b>. Browser di perangkat ini: <b>Chrome ' + v + '</b>.</p>' +
+    '<p>Buka <b>Play Store</b> → cari <b>Google Chrome</b> (dan <b>Android System WebView</b>) → <b>Perbarui</b>, lalu buka lagi link ini di Chrome.</p>' +
+    '<p style="color:#8a91a0;font-size:13px">Detail: ' + String(msg || '').slice(0, 160) + '</p>';
+  (document.body || document.documentElement).appendChild(d);
+};
+window.onerror = function(msg){ if (!window.__ok) window.__lama(msg); };
+setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'); }, 6000);
+</script>
+<script>
 /* =====================================================
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '20';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '19';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '30';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '23';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -303,8 +340,9 @@ function save(){
 /* ---------- util ---------- */
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num = v => +String(v ?? '').replace(/\D/g, '') || 0;
+const nz = v => (v === null || v === undefined ? '' : v);
+const esc = s => String(nz(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => +String(nz(v)).replace(/\D/g, '') || 0;
 const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
 const fm = v => +v ? (+v).toLocaleString('id-ID') : '';
 const pct = x => ((x || 0) * 100).toFixed(1) + '%';
@@ -340,6 +378,7 @@ const I = {
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   save:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'
 };
 const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
@@ -481,14 +520,14 @@ async function doConnect(){
 /* =====================================================
    SHELL: NAV & TOPBAR
    ===================================================== */
-const NAV_OWNER = [['dash','grid','Pantau'],['kasir','cart','Kasir'],['pesanan','save','Pesanan'],['riwayat','clock','Riwayat'],['stok','box','Stok'],['closing','wallet','Closing'],['produk','tag','Produk'],['bahan','layers','Bahan'],['outlet','store','Outlet'],['set','sheet','Sheets']];
+const NAV_OWNER = [['dash','grid','Pantau'],['kasir','cart','Kasir'],['pesanan','save','Pesanan'],['riwayat','clock','Riwayat'],['stok','box','Stok'],['closing','wallet','Closing'],['produk','tag','Produk'],['bahan','layers','Bahan'],['outlet','store','Outlet'],['laporan','sheet','Laporan'],['profit','wallet','Profit'],['karyawan','user','Karyawan'],['sewa','key','Sewa'],['hutang','receipt','Hutang'],['set','cloud','Sheets']];
 const NAV_KRY = [['kasir','cart','Kasir'],['pesanan','save','Pesanan'],['riwayat','clock','Riwayat'],['pantau','grid','Pantau'],['stok','box','Stok'],['closing','wallet','Closing']];
 function showApp(){ $('#login').classList.add('hide'); $('#app').classList.remove('hide'); renderTop(); go(VIEW) }
 function renderNav(){
   if (!S) return;
   const nh = holdsOutlet().length;
   $('#nav').innerHTML = (isOwner() ? NAV_OWNER : NAV_KRY).map(([v, i, l]) =>
-    `<button class="${VIEW === v ? 'on' : ''}" onclick="go('${v}')">${ic(i, 22)}<span>${l}</span>${v === 'pesanan' && nh ? `<i class="nb">${nh}</i>` : ''}</button>`).join('');
+    `<button class="${VIEW === v || (VIEW === 'slip' && v === 'karyawan') ? 'on' : ''}" onclick="go('${v}')">${ic(i, 22)}<span>${l}</span>${v === 'pesanan' && nh ? `<i class="nb">${nh}</i>` : ''}${v === 'sewa' && D.keuLoaded && sewaAlert().length ? `<i class="nb">!</i>` : ''}${v === 'hutang' && D.keuLoaded && hutangAlert().length ? `<i class="nb">!</i>` : ''}</button>`).join('');
 }
 function go(v){
   if (!isOwner() && !['kasir','pesanan','riwayat','pantau','stok','closing'].includes(v)) v = 'kasir';
@@ -496,7 +535,7 @@ function go(v){
   $('#main').className = v === 'kasir' ? 'kasir' : '';
   $('#main').scrollTop = 0;
   if (v === 'kasir') syncSesi();
-  ({ dash: vDash, pantau: vPantauK, pesanan: vPesanan, kasir: vKasir, riwayat: vRiwayat, stok: vStok, closing: vClosing, produk: vProduk, bahan: vBahan, outlet: vOutlet, set: vSet })[v]();
+  ({ dash: vDash, pantau: vPantauK, pesanan: vPesanan, kasir: vKasir, riwayat: vRiwayat, stok: vStok, closing: vClosing, produk: vProduk, bahan: vBahan, outlet: vOutlet, laporan: vLaporan, profit: vProfit, karyawan: vKaryawan, slip: vSlip, hutang: vHutang, sewa: vSewa, set: vSet })[v]();
 }
 function renderTop(){
   const o = curOutlet();
@@ -571,8 +610,8 @@ const online = () => navigator.onLine;                                 // proses
 const netFail = () => { NETBAD = Date.now() + 15000; updSync() };
 const netOk = () => { if (NETBAD){ NETBAD = 0; updSync() } };
 async function req(url, opt = {}, ms = 15000){
-  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
-  try{ const r = await fetch(url, Object.assign({ signal: ac.signal }, opt)); const j = await r.json(); netOk(); return j }
+  const ac = window.AbortController ? new AbortController() : null, tm = setTimeout(() => ac && ac.abort(), ms);
+  try{ const r = await fetch(url, Object.assign(ac ? { signal: ac.signal } : {}, opt)); const j = await r.json(); netOk(); return j }
   catch(e){ netFail(); throw e }
   finally{ clearTimeout(tm) }
 }
@@ -611,7 +650,7 @@ async function flush(){
   syncing = false; updSync();
   if (again) setTimeout(flush, 400);
 }
-function masterObj(){ return { outlets: D.outlets, users: D.users, produk: D.produk, topping: D.topping, grup: D.grup, grupV: D.grupV, bahan: D.bahan, set: { nama: D.set.nama, ownerPin: D.set.ownerPin, header: D.set.header, footer: D.set.footer, showOutlet: D.set.showOutlet }, v: Date.now() } }
+function masterObj(){ const o = { outlets: D.outlets, users: D.users, produk: D.produk, topping: D.topping, grup: D.grup, grupV: D.grupV, bahan: D.bahan, set: { nama: D.set.nama, ownerPin: D.set.ownerPin, header: D.set.header, footer: D.set.footer, showOutlet: D.set.showOutlet }, v: Date.now() }; if (D.keuLoaded) o.keu = keu(); return o }
 let pushing = false;
 // Kirim master dengan pengaman: Sheets menolak bila datanya lebih baru dari yang terakhir diambil perangkat ini
 let conflictWarned = false;
@@ -647,6 +686,8 @@ async function pullMaster(silent, force){
     const m = j.master;
     ['outlets','users','produk','topping','grup','bahan'].forEach(k => D[k] = m[k] || []);
     D.grupV = m.grupV || 0; migrateGrup(); D.masterBase = +m.v || 0;
+    // data gaji & sewa hanya disimpan di perangkat Owner
+    if (isOwner()){ D.keu = m.keu || KDEF(); D.keuLoaded = true } else { D.keu = KDEF(); D.keuLoaded = false }
     Object.assign(D.set, m.set || {});
     D.masterDirty = false; save();
     if (!silent) toast('Data diperbarui');
@@ -758,7 +799,7 @@ function mTog(gi, i){
 }
 const mSel = () => M.gs.map((g, gi) => ({ g, opts: g.opsi.filter((o, i) => M.sel[gi].has(i)) }));
 function unit(p, picks){
-  const all = picks.flatMap(x => x.opts);
+  const all = [].concat.apply([], picks.map(x => x.opts));
   return { harga: (+p.harga || 0) + all.reduce((a, x) => a + (+x.harga || 0), 0), hpp: (+p.hpp || 0) + all.reduce((a, x) => a + (+x.hpp || 0), 0) };
 }
 function mRefresh(){
@@ -769,7 +810,7 @@ function mRefresh(){
 function mAddSimpan(){ addCart(M.p, mSel(), $('#mnote').value.trim(), M.qty); closeModal(); simpanPesanan() }
 function mAdd(){ addCart(M.p, mSel(), $('#mnote').value.trim(), M.qty); closeModal() }
 function addCart(p, picks, note, qty){
-  const u = unit(p, picks), names = j => picks.filter(x => x.g.jenis === j).flatMap(x => x.opts.map(o => o.nama));
+  const u = unit(p, picks), names = j => [].concat.apply([], picks.filter(x => x.g.jenis === j).map(x => x.opts.map(o => o.nama)));
   const it = { pid: p.id, nama: p.nama, varian: names('varian').join(', '), topping: names('topping'), request: names('request'), catatan: note, harga: u.harga, hpp: u.hpp, qty };
   const key = c => JSON.stringify([c.pid, c.varian, c.topping, c.request || [], c.catatan]);
   const ex = CART.find(c => key(c) === key(it));
@@ -787,9 +828,18 @@ function simpanPesanan(){
   openModal(`<div class="mh"><h3>Simpan Pesanan</h3>${xbtn()}</div>
     <label class="fl">Nama / Meja</label>
     <input id="hNama" class="inp" value="${esc(h ? h.nama : 'Pesanan ' + (holdsOutlet().length + 1))}" maxlength="40" onfocus="this.select()" onkeydown="if(event.key==='Enter')doSimpan()">
+    <div class="row" style="margin-top:14px"><b>Isi pesanan</b><span class="badge pri">${CART.reduce((a, c) => a + c.qty, 0)} item</span><div class="sp"></div><b>${rp(cartTot())}</b></div>
+    <div class="hitems" style="max-height:38vh;overflow:auto">${holdItems({ items: CART })}</div>
+    <button class="btn full" style="margin-top:10px" onclick="tambahMenuLain()">${ic('plus', 18)} Tambah menu lain</button>
     ${unsent ? `<label class="tog" style="margin-top:12px"><input type="checkbox" id="hDapur" ${PS.autoDapur && (PS.mode !== 'ble' || PS.ids.cust) ? 'checked' : ''}><span></span>Kirim ke dapur</label>` : ''}
     <div class="mf"><button class="btn pri lg grow" onclick="doSimpan()">${ic('save', 18)} Simpan</button></div>`, 'narrow');
-  setTimeout(() => $('#hNama') && $('#hNama').focus(), 60);
+  // di HP jangan fokus otomatis (keyboard tidak langsung muncul); nama boleh dibiarkan default
+  if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => $('#hNama') && $('#hNama').focus(), 60);
+}
+function tambahMenuLain(){
+  closeModal(); if (VIEW !== 'kasir') go('kasir');
+  const m = $('#main'); if (m) m.scrollTop = 0;
+  toast('Pilih menu lain, lalu tekan Simpan lagi');
 }
 function doSimpan(){
   const nama = $('#hNama').value.trim() || 'Pesanan', dapur = $('#hDapur') && $('#hDapur').checked;
@@ -810,7 +860,8 @@ const holdCard = h => `<div class="card pad hcard">
     <div class="row"><b style="font-size:17px">${esc(h.nama)}</b><span class="muted" style="font-size:13px">${fT(h.waktu)} · ${esc(h.kasir)}</span><div class="sp"></div><b style="font-size:17px">${rp(h.total)}</b></div>
     <div class="hitems">${holdItems(h)}</div>
     <div class="row"><button class="btn" onclick="hapusPesanan('${h.id}')">${ic('trash', 18)}</button><div class="sp"></div>
-      <button class="btn pri" onclick="bukaPesanan('${h.id}')">${ic('cart', 18)} Buka / Bayar</button></div></div>`;
+      <button class="btn" onclick="bukaPesanan('${h.id}',1)">${ic('plus', 18)} Tambah Menu</button>
+      <button class="btn pri" onclick="bukaPesanan('${h.id}')">${ic('cart', 18)} Bayar</button></div></div>`;
 function vPesanan(){
   const m = $('#main'), o = curOutlet();
   if (!o) return m.innerHTML = noOutlet();
@@ -823,14 +874,15 @@ function listPesanan(){
   openModal(`<div class="mh"><h3>Pesanan Tersimpan</h3>${xbtn()}</div>
   ${L.length ? `<div style="display:flex;flex-direction:column;gap:10px">${L.map(holdCard).join('')}</div>` : empty('save', 'Belum ada pesanan tersimpan')}`);
 }
-function bukaPesanan(id){
+function bukaPesanan(id, tambah){
   const h = D.hold.find(x => x.id === id); if (!h) return;
   const cur = curHold();
-  if (cur && cur.id === id){ closeModal(); return go('kasir') }
+  const ok = () => { if (tambah){ const m = $('#main'); if (m) m.scrollTop = 0; toast(`Tambah menu ke "${h.nama}", lalu tekan Simpan`) } };
+  if (cur && cur.id === id){ closeModal(); go('kasir'); return ok() }
   if (CART.length && !cur) return toast('Simpan atau kosongkan keranjang dulu', 'warn');
   if (cur && CART.length) Object.assign(cur, { items: CART.map(c => Object.assign({}, c)), total: cartTot() });
   CART = h.items.map(c => Object.assign({}, c)); CASH = 0; HOLD_ID = id; save();
-  closeModal(); VIEW === 'kasir' ? renderCart() : go('kasir');
+  closeModal(); VIEW === 'kasir' ? renderCart() : go('kasir'); ok();
 }
 function hapusPesanan(id){
   confirmBox('Hapus pesanan tersimpan ini?', () => {
@@ -935,7 +987,7 @@ function vRiwayat(force){
     RLIST = list;
     const r = sumTrx(list);
     m.innerHTML = head + (list.length ? `
-    <div class="stats">
+    <div class="stats k">
       <div class="stat big"><span>Omzet</span><b>${rp(r.omzet)}</b></div>
       <div class="stat"><span>Transaksi</span><b>${r.n}</b></div>
       <div class="stat"><span>Tunai</span><b>${rp(r.Tunai)}</b></div>
@@ -1093,7 +1145,7 @@ function updPrn(){
 }
 
 /* ESC/POS */
-const asc = s => String(s ?? '').replace(/×/g, 'x').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[·•»]/g, '-')
+const asc = s => String(nz(s)).replace(/×/g, 'x').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[·•»]/g, '-')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e\n]/g, '');
 const rpp = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
 function wrap(s, w){ s = asc(s); const o = []; while (s.length > w){ let i = s.lastIndexOf(' ', w); if (i <= 0) i = w; o.push(s.slice(0, i)); s = s.slice(i).replace(/^ /, '') } o.push(s); return o }
@@ -1199,7 +1251,7 @@ const ST = ['aman', 'menipis', 'habis'], STL = { aman: 'Aman', menipis: 'Menipis
 const bahanOutlet = oid => D.bahan.filter(b => !(b.outlets || []).length || b.outlets.includes(oid));
 const stOf = (oid, id) => (D.stok[oid] || {})[id] || 'aman';
 const dec = v => {                                         // "1,5" / "1.5" = 1,5 · "1.000" = 1000
-  let t = String(v ?? '').trim().replace(/\s/g, ''); if (t === '') return null;
+  let t = String(nz(v)).trim().replace(/\s/g, ''); if (t === '') return null;
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
   const n = Number(t); return isNaN(n) ? null : n;
@@ -1231,8 +1283,8 @@ function vStok(){
       <div class="sh"><b>${esc(b.nama)}</b><span class="muted" style="font-size:13px">${esc(b.satuan || '')}</span><div class="sp"></div><span class="badge" id="sb_${b.id}"></span></div>
       <div class="sq">
         <div><span>Stok Awal</span><b>${fq(awalOf(r, o.id, b.id))}</b></div>
-        <label><span>Masuk *</span><input class="inp" inputmode="decimal" data-b="${b.id}" data-k="masuk" value="${esc(r.masuk[b.id] ?? '')}" placeholder="–" oninput="stInput(this)"></label>
-        <label><span>Keluar *</span><input class="inp" inputmode="decimal" data-b="${b.id}" data-k="keluar" value="${esc(r.keluar[b.id] ?? '')}" placeholder="–" oninput="stInput(this)"></label>
+        <label><span>Masuk *</span><input class="inp" inputmode="decimal" data-b="${b.id}" data-k="masuk" value="${esc(nz(r.masuk[b.id]))}" placeholder="–" oninput="stInput(this)"></label>
+        <label><span>Keluar *</span><input class="inp" inputmode="decimal" data-b="${b.id}" data-k="keluar" value="${esc(nz(r.keluar[b.id]))}" placeholder="–" oninput="stInput(this)"></label>
       </div>
       <div class="sf"><span>Selisih <b id="ss_${b.id}"></b></span><span>Total Stok <b class="big" id="st_${b.id}"></b></span></div>
     </div>`).join('')}</div>`;
@@ -1584,12 +1636,417 @@ function dashBody(d){
 }
 
 /* =====================================================
+   KEUANGAN OWNER: Laporan Closing · Bagi Profit · Karyawan · Sewa & Listrik
+   ===================================================== */
+const KDEF = () => ({ karyawan: [], biaya: {}, potPeng: false });
+const keu = () => { if (!D.keu) D.keu = KDEF(); D.keu.karyawan = D.keu.karyawan || []; D.keu.biaya = D.keu.biaya || {}; return D.keu };
+function keuDirty(){ D.keuLoaded = true; dirty() }
+// data gaji/sewa hanya dimuat di perangkat Owner; muat dari Sheets dulu sebelum diubah
+function keuSiap(rerender){
+  if (D.keuLoaded || !D.set.gasUrl) return true;
+  if (!keuSiap.busy && online()){
+    keuSiap.busy = true;
+    pullMaster(true).then(() => { keuSiap.busy = false; if (D.keuLoaded) rerender(); else toast('Gagal memuat data dari Sheets', 'warn') });
+  }
+  $('#main').innerHTML = empty('cloud', online() ? 'Memuat data karyawan & biaya dari Sheets…' : 'Offline · data karyawan & biaya belum pernah dimuat di perangkat ini. Sambungkan internet dulu.');
+  return false;
+}
+const dimOf = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m, 0).getDate() };   // jumlah hari di bulan itu
+const addD = (k, n) => { const [y, m, d] = k.split('-').map(Number); return dkey(new Date(y, m - 1, d + n)) };
+const fTgl = k => { const [y, m, d] = k.split('-').map(Number); return ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][new Date(y, m - 1, d).getDay()] + ', ' + z(d) + '/' + z(m) + '/' + y };
+
+/* ---------- pilih rentang tanggal ---------- */
+let RG = { mode: 'bulan', from: '', to: '' };
+function rgSet(mode){
+  const t = today(), [y, m] = t.split('-').map(Number);
+  const R = {
+    hari: [t, t], kemarin: [addD(t, -1), addD(t, -1)], minggu: [addD(t, -6), t],
+    bulan: [y + '-' + z(m) + '-01', t],
+    lalu: [dkey(new Date(y, m - 2, 1)), dkey(new Date(y, m - 1, 0))]
+  }[mode];
+  if (R) RG = { mode, from: R[0], to: R[1] };
+}
+function rgCustom(){
+  let f = $('#rgF').value, t = $('#rgT').value; if (!f || !t) return;
+  if (f > t) [f, t] = [t, f];
+  RG = { mode: 'custom', from: f, to: t }; go(VIEW);
+}
+const rgBar = () => `<div class="seg sm rg">${[['hari','Hari ini'],['kemarin','Kemarin'],['minggu','7 hari'],['bulan','Bulan ini'],['lalu','Bulan lalu']]
+    .map(([v, l]) => `<button class="${RG.mode === v ? 'on' : ''}" onclick="rgSet('${v}');go(VIEW)">${l}</button>`).join('')}</div>
+  <div class="row rgd"><input type="date" id="rgF" class="inp sm" value="${RG.from}" onchange="rgCustom()"><span class="muted">s/d</span><input type="date" id="rgT" class="inp sm" value="${RG.to}" onchange="rgCustom()"></div>`;
+
+/* ---------- ambil closing semua outlet ---------- */
+const CLC = {};
+function oidOf(r){
+  const m = /^(\d+)-/.exec(r.sid || ''), o = m ? D.outlets.find(x => String(x.no) === m[1]) : null;
+  return (o || D.outlets.find(x => x.nama === r.outlet) || {}).id || ('?' + r.outlet);
+}
+function closingLokal(from, to){
+  return D.closing.filter(c => { const k = dkey(new Date(c.waktu)); return k >= from && k <= to })
+    .map(c => ({ tgl: dkey(new Date(c.waktu)), oid: c.outletId, outlet: c.outlet, shift: c.shift, sid: c.sid, omzet: +c.omzet || 0, hpp: +c.hpp || 0, profit: +c.profit || 0,
+      tunai: +c.tunai || 0, qris: +c.qris || 0, transfer: +c.transfer || 0, peng: +c.pengeluaran || 0 }));
+}
+// cb(rows, sumber) bisa dipanggil 2×: data perangkat dulu, lalu data Sheets
+function ambilClosing(from, to, cb){
+  const key = from + '_' + to, lok = closingLokal(from, to);
+  const gabung = srv => { const s = new Set(srv.map(r => r.sid).filter(Boolean)); return srv.concat(lok.filter(r => !r.sid || !s.has(r.sid))) };
+  const c = CLC[key];
+  if (c) cb(gabung(c.rows), 'cloud'); else cb(lok, D.set.gasUrl && online() ? 'loading' : 'local');
+  if (!D.set.gasUrl || !online() || (c && Date.now() - c.t < 30000)) return;
+  getApi(`action=closings&from=${from}&to=${to}`, 30000).then(j => {
+    if (!j.ok) throw new Error(j.err);
+    const rows = (j.rows || []).map(r => Object.assign(r, { oid: oidOf(r) }));
+    CLC[key] = { rows, t: Date.now() }; cb(gabung(rows), 'cloud');
+  }).catch(e => cb(lok, 'gagal'));
+}
+const srcBadge = s => ({ cloud: `<span class="badge ok">${ic('cloud', 14)} Semua perangkat</span>`, loading: '<span class="badge warn">Memuat dari Sheets…</span>',
+  local: '<span class="badge warn">Data perangkat ini saja</span>', gagal: '<span class="badge bad">Gagal memuat Sheets · data perangkat ini</span>' })[s] || '';
+const sumR = rows => rows.reduce((a, r) => { ['omzet','tunai','qris','transfer','peng','hpp','profit'].forEach(k => a[k] += +r[k] || 0); a.n++; return a },
+  { omzet: 0, tunai: 0, qris: 0, transfer: 0, peng: 0, hpp: 0, profit: 0, n: 0 });
+const outletsDi = rows => D.outlets.map(o => ({ id: o.id, nama: o.nama })).concat(
+  [...new Set(rows.filter(r => !D.outlets.some(o => o.id === r.oid)).map(r => r.oid))].map(id => ({ id, nama: id.slice(1) + ' (lama)' })));
+const neg = n => `<em class="nv ${n < 0 ? 'nbad' : ''}">${rp(n)}</em>`;
+
+/* ---------- 1. Laporan Closing ---------- */
+function vLaporan(){
+  if (!keuSiap(vLaporan)) return;
+  if (!RG.from) rgSet('bulan');
+  const m = $('#main'), rg = RG.from + RG.to, K = keu();
+  ambilClosing(RG.from, RG.to, (rows, src) => {
+    if (VIEW !== 'laporan' || RG.from + RG.to !== rg) return;
+    const days = []; for (let k = RG.from; k <= RG.to && k <= today(); k = addD(k, 1)) days.push(k);
+    const O = outletsDi(rows).concat(K.karyawan.some(x => !x.outletId) ? [{ id: '', nama: 'Umum (tanpa outlet)' }] : []);
+    const ids = O.map(o => o.id), pp = !!K.potPeng;
+    // closing + potongan gaji/sewa/listrik per hari (nominal bulanan ÷ jumlah hari di bulan itu)
+    const hit = (oidList, dayList) => {
+      const s = sumR(rows.filter(r => oidList.includes(r.oid) && dayList.includes(r.tgl)));
+      s.gaji = 0; s.sewa = 0; s.listrik = 0; s.hutang = 0;
+      dayList.forEach(k => oidList.forEach(id => { const b = biayaHari(k, id); s.gaji += b.gaji; s.sewa += b.sewa; s.listrik += b.listrik; s.hutang += b.hutang }));
+      s.bersih = s.profit - (pp ? s.peng : 0) - s.gaji - s.sewa - s.listrik - s.hutang;
+      return s;
+    };
+    const T = hit(ids, days), adaL = T.listrik > 0, adaH = (K.hutang || []).length > 0;
+    const COL = [['omzet','Omzet'],['tunai','Cash'],['qris','QRIS'],['transfer','Transfer'],['peng','Pengeluaran'],['hpp','HPP'],['profit','Profit Kotor'],
+      ['gaji','Gaji'],['sewa','Sewa']].concat(adaL ? [['listrik','Listrik']] : [], adaH ? [['hutang','Cicilan Hutang']] : [], [['bersih','Profit Bersih']]);
+    const cell = (k, v) => k === 'profit' || k === 'bersih' ? neg(v) : ['gaji','sewa','listrik','hutang'].includes(k) ? (v ? '−' + rp(v) : '–') : rp(v);
+    const tbl = (head, list) => `<div class="card tw"><table class="tbl wide"><thead><tr><th>${head}</th><th class="r">Closing</th>${COL.map(([k, l]) => `<th class="r ${k === 'bersih' ? 'hb' : ''}">${l}</th>`).join('')}</tr></thead><tbody>
+      ${list.map(([lab, s]) => `<tr><td><b>${lab}</b></td><td class="r">${s.n}</td>${COL.map(([k]) => `<td class="r ${k === 'bersih' ? 'hb' : ''}">${cell(k, s[k])}</td>`).join('')}</tr>`).join('')}
+      </tbody><tfoot><tr><td>Total</td><td class="r">${T.n}</td>${COL.map(([k]) => `<td class="r ${k === 'bersih' ? 'hb' : ''}">${cell(k, T[k])}</td>`).join('')}</tr></tfoot></table></div>`;
+    m.innerHTML = `<div class="bar"><h2>Laporan Closing</h2>${srcBadge(src)}<div class="sp"></div><button class="icon-btn" onclick="delete CLC['${RG.from}_${RG.to}'];vLaporan()">${ic('refresh')}</button></div>
+    <div class="bar">${rgBar()}</div>
+    <div class="muted" style="margin:-6px 0 12px;font-size:13px">${fTgl(RG.from)}${RG.from !== RG.to ? ' – ' + fTgl(RG.to) : ''} · semua outlet · ${days.length} hari · gaji &amp; sewa dipotong otomatis per hari dari profit kotor</div>
+    <div class="stats k">
+      <div class="stat big"><span>Omzet</span><b>${rp(T.omzet)}</b></div>
+      <div class="stat"><span>Cash</span><b>${rp(T.tunai)}</b></div><div class="stat"><span>QRIS</span><b>${rp(T.qris)}</b></div>
+      <div class="stat"><span>Transfer</span><b>${rp(T.transfer)}</b></div><div class="stat"><span>Pengeluaran</span><b>${rp(T.peng)}</b></div>
+      <div class="stat"><span>HPP</span><b>${rp(T.hpp)}</b></div><div class="stat"><span>Profit Kotor</span><b>${neg(T.profit)}</b></div>
+    </div>
+    <div class="stats k">
+      <div class="stat"><span>Total gaji karyawan</span><b>−${rp(T.gaji)}</b></div>
+      <div class="stat"><span>Total sewa lokasi</span><b>−${rp(T.sewa)}</b></div>
+      ${adaL ? `<div class="stat"><span>Total listrik</span><b>−${rp(T.listrik)}</b></div>` : ''}
+      ${adaH ? `<div class="stat"><span>Total cicilan hutang</span><b>−${rp(T.hutang)}</b></div>` : ''}
+      ${pp ? `<div class="stat"><span>Pengeluaran shift</span><b>−${rp(T.peng)}</b></div>` : ''}
+      <div class="stat big" style="${T.bersih < 0 ? 'background:var(--bad);border-color:var(--bad)' : 'background:var(--ok);border-color:var(--ok)'}"><span>Profit Bersih</span><b>${rp(T.bersih)}</b></div>
+    </div>
+    ${!K.karyawan.length && !Object.values(K.biaya).some(b => +b.sewa) ? `<div class="card pad" style="margin-bottom:14px;background:var(--warn-soft);border-color:#f3d9a8">Gaji &amp; sewa masih Rp0. Isi di <a class="link" onclick="go('karyawan')">Karyawan</a> dan <a class="link" onclick="go('sewa')">Sewa</a>.</div>` : ''}
+    <h3 class="ct">Per outlet</h3>${tbl('Outlet', O.map(o => [esc(o.nama), hit([o.id], days)]))}
+    ${days.length > 1 ? `<h3 class="ct" style="margin-top:18px">Per hari</h3>${tbl('Tanggal', days.slice().reverse().map(k => [fTgl(k), hit(ids, [k])]))}` : ''}
+    ${!rows.length ? `<div class="muted" style="margin-top:12px">${src === 'loading' ? 'Memuat closing…' : 'Belum ada closing di periode ini.'}</div>` : ''}`;
+  });
+}
+
+/* ---------- 2. Bagi Profit ---------- */
+function biayaHari(k, oid){   // potongan 1 hari untuk 1 outlet ('' = karyawan tanpa outlet)
+  const dm = dimOf(k), K = keu(), b = K.biaya[oid] || {}, ym = k.slice(0, 7);
+  // gaji pokok + ganti libur + bonus absen (sesuai isian bulan itu), dibagi rata per hari. Kasbon bukan biaya.
+  const gaji = K.karyawan.filter(x => (x.outletId || '') === oid).reduce((a, x) => a + hitungGaji(x, ym).biaya, 0) / dm;
+  const hutang = (K.hutang || []).filter(h => (h.outletId || '') === oid && hutangAktif(h, ym)).reduce((a, h) => a + (+h.cicilan || 0), 0) / dm;
+  return { gaji, sewa: (+b.sewa || 0) / dm, listrik: (+b.listrik || 0) / dm, hutang };
+}
+function vProfit(){
+  if (!keuSiap(vProfit)) return;
+  if (!RG.from) rgSet('bulan');
+  const m = $('#main'), rg = RG.from + RG.to, K = keu();
+  ambilClosing(RG.from, RG.to, (rows, src) => {
+    if (VIEW !== 'profit' || RG.from + RG.to !== rg) return;
+    const days = []; for (let k = RG.from; k <= RG.to && k <= today(); k = addD(k, 1)) days.push(k);
+    const O = outletsDi(rows).concat(K.karyawan.some(x => !x.outletId) ? [{ id: '', nama: 'Umum (tanpa outlet)' }] : []);
+    const pp = !!K.potPeng;
+    const hit = (oidList, dayList) => {
+      const r = rows.filter(x => oidList.includes(x.oid) && dayList.includes(x.tgl));
+      const s = sumR(r), c = { gaji: 0, sewa: 0, listrik: 0, hutang: 0 };
+      dayList.forEach(k => oidList.forEach(id => { const b = biayaHari(k, id); c.gaji += b.gaji; c.sewa += b.sewa; c.listrik += b.listrik; c.hutang += b.hutang }));
+      const peng = pp ? s.peng : 0;
+      return { kotor: s.profit, peng, gaji: c.gaji, sewa: c.sewa, listrik: c.listrik, hutang: c.hutang, bersih: s.profit - peng - c.gaji - c.sewa - c.listrik - c.hutang };
+    };
+    const ids = O.map(o => o.id), T = hit(ids, days);
+    const COL = [['kotor','Profit Kotor']].concat(pp ? [['peng','Pengeluaran']] : [], [['gaji','Gaji'],['sewa','Sewa'],['listrik','Listrik']], (K.hutang || []).length ? [['hutang','Cicilan Hutang']] : [], [['bersih','Profit Bersih']]);
+    const tbl = (head, list) => `<div class="card tw"><table class="tbl"><thead><tr><th>${head}</th>${COL.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>
+      ${list.map(([lab, s]) => `<tr><td><b>${lab}</b></td>${COL.map(([k]) => `<td class="r">${k === 'bersih' || k === 'kotor' ? neg(s[k]) : ['peng','gaji','sewa','listrik','hutang'].includes(k) ? (s[k] ? '−' + rp(s[k]) : '–') : rp(s[k])}</td>`).join('')}</tr>`).join('')}
+      </tbody><tfoot><tr><td>Total</td>${COL.map(([k]) => `<td class="r">${k === 'bersih' || k === 'kotor' ? neg(T[k]) : (T[k] ? '−' : '') + rp(T[k])}</td>`).join('')}</tr></tfoot></table></div>`;
+    const base = Math.max(T.kotor, T.gaji + T.sewa + T.listrik + T.hutang + T.peng + Math.max(T.bersih, 0), 1);
+    const seg = [['gaji', 'Gaji', '#3b6ef5'], ['sewa', 'Sewa', '#d9890b'], ['listrik', 'Listrik', '#8b5cf6'], ['hutang', 'Cicilan', '#e0474c']].concat(pp ? [['peng', 'Pengeluaran', '#8a91a0']] : [], [['bersih', 'Profit Bersih', '#1f9d6a']]);
+    const kosongBiaya = !K.karyawan.length && !Object.values(K.biaya).some(b => +b.sewa || +b.listrik);
+    m.innerHTML = `<div class="bar"><h2>Pembagian Profit</h2>${srcBadge(src)}<div class="sp"></div><button class="icon-btn" onclick="delete CLC['${RG.from}_${RG.to}'];vProfit()">${ic('refresh')}</button></div>
+    <div class="bar">${rgBar()}</div>
+    <div class="muted" style="margin:-6px 0 12px;font-size:13px">${days.length} hari dihitung${RG.to > today() ? ' (sampai hari ini)' : ''} · gaji, sewa &amp; listrik dipotong per hari = nominal bulanan ÷ jumlah hari di bulan itu</div>
+    ${kosongBiaya ? `<div class="card pad" style="margin-bottom:14px;background:var(--warn-soft);border-color:#f3d9a8">Belum ada data gaji/sewa. Isi di <a class="link" onclick="go('karyawan')">Karyawan</a> dan <a class="link" onclick="go('sewa')">Sewa &amp; Listrik</a>.</div>` : ''}
+    <div class="stats k">
+      <div class="stat"><span>Profit Kotor</span><b>${neg(T.kotor)}</b></div>
+      <div class="stat"><span>Gaji Karyawan</span><b>−${rp(T.gaji)}</b></div>
+      <div class="stat"><span>Sewa Lokasi</span><b>−${rp(T.sewa)}</b></div>
+      <div class="stat"><span>Listrik</span><b>−${rp(T.listrik)}</b></div>
+      ${(K.hutang || []).length ? `<div class="stat"><span>Cicilan hutang</span><b>−${rp(T.hutang)}</b></div>` : ''}
+      ${pp ? `<div class="stat"><span>Pengeluaran shift</span><b>−${rp(T.peng)}</b></div>` : ''}
+      <div class="stat big" style="${T.bersih < 0 ? 'background:var(--bad);border-color:var(--bad)' : 'background:var(--ok);border-color:var(--ok)'}"><span>Profit Bersih</span><b>${rp(T.bersih)}</b></div>
+    </div>
+    ${T.kotor > 0 && T.bersih < 0 ? `<div class="card pad" style="margin-bottom:16px;background:var(--bad-soft);border-color:#f5c2c4">Biaya (gaji, sewa, listrik${(K.hutang || []).length ? ', cicilan' : ''}${pp ? ', pengeluaran' : ''}) <b>lebih besar ${rp(-T.bersih)}</b> dari profit kotor di periode ini.</div>` : ''}
+    ${T.kotor > 0 && T.bersih >= 0 ? `<div class="card pad" style="margin-bottom:16px"><div class="split">${seg.map(([k, , c]) => T[k] > 0 ? `<i style="width:${T[k] / base * 100}%;background:${c}"></i>` : '').join('')}</div>
+      <div class="row" style="flex-wrap:wrap;margin-top:10px;font-size:13px">${seg.map(([k, l, c]) => `<span><i class="dot" style="background:${c}"></i>${l} ${T.kotor ? Math.round(Math.max(T[k], 0) / T.kotor * 100) : 0}%</span>`).join('')}</div></div>` : ''}
+    <label class="tog" style="margin-bottom:14px"><input type="checkbox" ${pp ? 'checked' : ''} onchange="keu().potPeng=this.checked;keuDirty();vProfit()"><span></span>Kurangi juga pengeluaran shift (es batu, gas, dll)</label>
+    <h3 class="ct">Per outlet</h3>${tbl('Outlet', O.map(o => [esc(o.nama), hit([o.id], days)]))}
+    ${days.length > 1 ? `<h3 class="ct" style="margin-top:18px">Per hari</h3>${tbl('Tanggal', days.slice().reverse().map(k => [fTgl(k), hit(ids, [k])]))}` : ''}`;
+  });
+}
+
+/* ---------- 3. Data Karyawan & Rincian Gaji ---------- */
+let SLIPM = '', SLIPK = '';
+const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const fBln = ym => BLN[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+const ymNow = () => today().slice(0, 7);
+const ymAdd = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + z(d.getMonth() + 1) };
+function aturan(){ const K = keu(); K.aturan = Object.assign({ jatahLibur: 2, uangLibur: 50000, bonusAbsen: 50000, maxTelat: 30 }, K.aturan || {}); return K.aturan }
+function slipData(ym, kid){
+  const K = keu(); K.slip = K.slip || {};
+  // pindahkan isian lama (cashbon/libur di data karyawan) ke bulan berjalan
+  K.karyawan.forEach(x => {
+    if (x.cashbon === undefined && x.libur === undefined) return;
+    const s = ((K.slip[ymNow()] = K.slip[ymNow()] || {})[x.id] = K.slip[ymNow()][x.id] || {});
+    if (+x.cashbon && s.kasbon === undefined) s.kasbon = +x.cashbon;
+    if (+x.libur && s.libur === undefined) s.libur = +x.libur;
+    delete x.cashbon; delete x.libur;
+  });
+  return Object.assign({ libur: 0, mnt: 0, kasbon: 0 }, (K.slip[ym] || {})[kid] || {});
+}
+// hitung take home pay 1 karyawan di 1 bulan
+function hitungGaji(x, ym){
+  const A = aturan(), s = slipData(ym, x.id);
+  const sisa = Math.max(0, A.jatahLibur - (+s.libur || 0));
+  const lembur = sisa * A.uangLibur;
+  const mnt = +s.mnt || 0, bonus = mnt <= A.maxTelat ? A.bonusAbsen : 0;   // total terlambat sebulan ≤ batas → dapat bonus
+  const gaji = +x.gaji || 0, kasbon = +s.kasbon || 0;
+  return { gaji, libur: +s.libur || 0, jatah: A.jatahLibur, sisa, uangLibur: A.uangLibur, lembur, mnt, maxTelat: A.maxTelat, bonusMax: A.bonusAbsen, bonus, kasbon,
+    biaya: gaji + lembur + bonus, diterima: gaji + lembur + bonus - kasbon };
+}
+const bulanBar = v => `<div class="row" style="gap:6px"><button class="icon-btn" onclick="SLIPM=ymAdd(SLIPM,-1);go('${v}')">‹</button>
+  <input type="month" class="inp sm" style="width:auto" value="${SLIPM}" onchange="if(this.value){SLIPM=this.value;go('${v}')}">
+  <button class="icon-btn" onclick="SLIPM=ymAdd(SLIPM,1);go('${v}')">›</button></div>`;
+function vKaryawan(){
+  if (!keuSiap(vKaryawan)) return;
+  if (!SLIPM) SLIPM = ymNow();
+  const L = keu().karyawan.slice().sort((p, q) => p.nama.localeCompare(q.nama));
+  $('#main').innerHTML = `<div class="bar"><h2>Karyawan</h2><span class="chip muted">${L.length}</span><div class="sp"></div>
+    <button class="btn" onclick="editAturan()">${ic('edit', 18)} Aturan gaji</button><button class="btn pri" onclick="editKry()">${ic('plus', 18)} Karyawan</button></div>
+  ${L.length ? `<div class="card klist">${L.map(x => `<button onclick="bukaSlip('${x.id}')"><span class="kav">${esc(x.nama.trim().charAt(0).toUpperCase())}</span><b>${esc(x.nama)}</b><span class="sp"></span><span class="muted">›</span></button>`).join('')}</div>`
+  : empty('user', 'Belum ada data karyawan')}`;
+}
+function editAturan(){
+  const A = aturan();
+  formModal('Aturan Gaji', A, [['jatahLibur', 'Jatah libur per bulan (hari)', 'money'], ['uangLibur', 'Uang ganti per hari libur tidak diambil', 'money'],
+    ['bonusAbsen', 'Bonus absen per bulan', 'money'], ['maxTelat', 'Batas total terlambat sebulan (menit)', 'money']], o => {
+    Object.assign(keu().aturan, { jatahLibur: +o.jatahLibur || 0, uangLibur: +o.uangLibur || 0, bonusAbsen: +o.bonusAbsen || 0, maxTelat: +o.maxTelat || 0 }); keuDirty(); vKaryawan();
+  });
+}
+function editKry(id){
+  const K = keu(), x = K.karyawan.find(k => k.id === id) || { id: uid(), nama: '', outletId: S.outletId || '', gaji: 0, bonus: 0, wa: '' };
+  formModal(id ? 'Edit Karyawan' : 'Karyawan Baru', x, [['nama', 'Nama', 'wide'], ['outletId', 'Outlet', 'select', [['', 'Semua / umum']].concat(D.outlets.map(o => [o.id, o.nama]))],
+    ['wa', 'No. WhatsApp', '', 'cth: 0812xxxx'], ['gaji', 'Gaji pokok per bulan', 'money']], o => {
+    if (!o.nama) return 'Nama wajib diisi';
+    upsert(K.karyawan, o); keuDirty(); VIEW === 'slip' ? vSlip() : vKaryawan();
+  });
+  const n = $('#mbox [data-k="nama"]');
+  if (n && D.users.length){ n.setAttribute('list', 'kryL'); n.insertAdjacentHTML('afterend', `<datalist id="kryL">${D.users.map(u => `<option value="${esc(u.nama)}">`).join('')}</datalist>`) }
+  const w = $('#mbox [data-k="wa"]'); if (w){ w.setAttribute('inputmode', 'tel') }
+}
+function hapusKry(id){ confirmBox('Hapus data karyawan ini?', () => { keu().karyawan = keu().karyawan.filter(x => x.id !== id); keuDirty(); go('karyawan') }, true) }
+function bukaSlip(id){ SLIPK = id; go('slip') }
+
+/* rincian gaji 1 karyawan */
+function vSlip(){
+  if (!keuSiap(vSlip)) return;
+  if (!SLIPM) SLIPM = ymNow();
+  const x = keu().karyawan.find(k => k.id === SLIPK); if (!x) return go('karyawan');
+  const g = hitungGaji(x, SLIPM), s = slipData(SLIPM, x.id), o = outletById(x.outletId);
+  $('#main').innerHTML = `<div class="bar"><button class="icon-btn" onclick="go('karyawan')">‹</button><h2>Rincian Gaji</h2>${bulanBar('slip')}</div>
+  <div class="slipw">
+  <div class="card pad">
+    <div class="row"><div><div style="font-size:19px;font-weight:800">${esc(x.nama)}</div><div class="muted" style="font-size:13px">${esc(o ? o.nama : 'Semua / umum')} · ${fBln(SLIPM)}${x.wa ? ' · ' + esc(x.wa) : ''}</div></div><div class="sp"></div>
+      <button class="icon-btn" onclick="editKry('${x.id}')" title="Edit">${ic('edit', 18)}</button><button class="icon-btn" onclick="hapusKry('${x.id}')" title="Hapus">${ic('trash', 18)}</button></div>
+    <div class="fgrid" style="margin-top:14px">
+      <div><label class="fl">Libur diambil (hari)</label><input class="inp" inputmode="numeric" id="sLibur" value="${s.libur || ''}" placeholder="0" oninput="slipSet('libur',this.value)"></div>
+      <div><label class="fl">Total terlambat (menit)</label><input class="inp" inputmode="numeric" id="sTelat" value="${s.mnt || ''}" placeholder="0" oninput="slipSet('mnt',this.value)"></div>
+      <div class="f2"><label class="fl">Kasbon bulan ini</label><input class="inp money" inputmode="numeric" id="sKasbon" value="${fm(s.kasbon)}" placeholder="0" oninput="fmtMoney(this);slipSet('kasbon',this.value)"></div>
+    </div>
+  </div>
+  <div class="card pad" id="slipBox">${slipHTML(g)}</div>
+  </div>
+  <div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap">
+    <button class="btn pri lg grow" onclick="kirimSlip()" style="background:#1f9d6a;border-color:#1f9d6a">${ic('up', 18)} Kirim ke WA ${esc(x.nama)}</button>
+    <button class="btn lg" onclick="salinSlip()">${ic('copy', 18)} Salin</button>
+  </div>
+  ${x.wa ? '' : `<div class="muted" style="font-size:13px;margin-top:8px">No. WA belum diisi — tekan ✏️ untuk menambahkan, atau WA akan meminta pilih kontak.</div>`}`;
+}
+const slipHTML = g => `<div class="sl"><span>Gaji pokok</span><b>${rp(g.gaji)}</b></div>
+  <div class="sl"><span>Ganti libur<small>libur ${g.libur} dari ${g.jatah} hari · sisa ${g.sisa} × ${rp(g.uangLibur)}</small></span><b>${g.lembur ? '+' + rp(g.lembur) : rp(0)}</b></div>
+  <div class="sl"><span>Bonus absen<small>${g.bonus ? `terlambat ${g.mnt} menit (maks. ${g.maxTelat})` : `hangus · terlambat ${g.mnt} menit (lebih dari ${g.maxTelat})`}</small></span><b>${g.bonus ? '+' + rp(g.bonus) : rp(0)}</b></div>
+  <div class="sl"><span>Kasbon</span><b class="${g.kasbon ? 'nbad' : ''}">${g.kasbon ? '−' + rp(g.kasbon) : rp(0)}</b></div>
+  <div class="sl tot"><span>Diterima</span><b>${rp(g.diterima)}</b></div>`;
+function slipSet(k, v){
+  const K = keu(), ym = SLIPM, x = K.karyawan.find(q => q.id === SLIPK); if (!x) return;
+  slipData(ym, x.id); K.slip[ym] = K.slip[ym] || {};
+  const s = K.slip[ym][x.id] = Object.assign({ libur: 0, mnt: 0, kasbon: 0 }, K.slip[ym][x.id] || {});
+  s[k] = k === 'kasbon' ? num(v) : (+String(v).replace(/[^\d]/g, '') || 0);
+  $('#slipBox').innerHTML = slipHTML(hitungGaji(x, ym));
+  D.keuLoaded = true; D.masterDirty = true; save(); renderTop();
+  clearTimeout(slipSet.t); slipSet.t = setTimeout(() => { if (D.set.gasUrl && navigator.onLine) pushMaster(true) }, 1500);
+}
+function slipText(){
+  const x = keu().karyawan.find(k => k.id === SLIPK), g = hitungGaji(x, SLIPM), o = outletById(x.outletId);
+  return [`*SLIP GAJI ${(D.set.nama || '').toUpperCase()}*`, `👤 ${x.nama}${o ? ' · ' + o.nama : ''}`, `📅 Periode: ${fBln(SLIPM)}`, '',
+    `💼 Gaji pokok: ${rp(g.gaji)}`,
+    `🏖️ Ganti libur: ${rp(g.lembur)}`, `      ▫️ libur ${g.libur} dari ${g.jatah} hari, sisa ${g.sisa} × ${rp(g.uangLibur)}`,
+    `⭐ Bonus absen: ${rp(g.bonus)}`, `      ▫️ total terlambat ${g.mnt} menit${g.bonus ? '' : ` (lebih dari ${g.maxTelat} menit, bonus hangus)`}`,
+    `➖ Kasbon: ${g.kasbon ? '-' + rp(g.kasbon) : rp(0)}`, '', `💰 *Diterima: ${rp(g.diterima)}*`, '', 'Terima kasih atas kerja kerasnya 🙏'].join('\n');
+}
+function waNo(n){ n = String(n || '').replace(/\D/g, ''); if (n.startsWith('0')) n = '62' + n.slice(1); else if (n.startsWith('8')) n = '62' + n; return n }
+function kirimSlip(){
+  const x = keu().karyawan.find(k => k.id === SLIPK);
+  window.open(`https://wa.me/${waNo(x.wa)}?text=${encodeURIComponent(slipText())}`, '_blank');
+}
+function salinSlip(){
+  const t = slipText();
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Slip disalin')).catch(() => {
+    const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast('Slip disalin');
+  });
+}
+
+/* ---------- 4. Sewa Lokasi & Listrik ---------- */
+/* jatuh tempo sewa: peringatan bila ≤ 2 hari lagi (atau sudah lewat) */
+const SIKLUS = [['1', 'Tiap bulan'], ['3', 'Tiap 3 bulan'], ['6', 'Tiap 6 bulan'], ['12', 'Tiap tahun']];
+const selisihHari = k => { const [y, m, d] = k.split('-').map(Number), [Y, M, Dd] = today().split('-').map(Number); return Math.round((new Date(y, m - 1, d) - new Date(Y, M - 1, Dd)) / 864e5) };
+function tempoInfo(b){
+  if (!b || !b.jatuh) return null;
+  const n = selisihHari(b.jatuh);
+  if (n < 0) return { n, cls: 'bad', txt: `Terlambat ${-n} hari` };
+  if (n === 0) return { n, cls: 'bad', txt: 'Jatuh tempo hari ini' };
+  if (n <= 2) return { n, cls: 'warn', txt: `Jatuh tempo ${n} hari lagi` };
+  return { n, cls: '', txt: `${n} hari lagi` };
+}
+const sewaAlert = () => D.outlets.filter(o => { const t = tempoInfo((keu().biaya || {})[o.id]); return t && t.n <= 2 });
+function vSewa(){
+  if (!keuSiap(vSewa)) return;
+  const K = keu(), dm = dimOf(today());
+  const T = D.outlets.reduce((a, o) => { const b = K.biaya[o.id] || {}; return { sewa: a.sewa + (+b.sewa || 0), listrik: a.listrik + (+b.listrik || 0) } }, { sewa: 0, listrik: 0 });
+  const AL = sewaAlert();
+  $('#main').innerHTML = `<div class="bar"><h2>Sewa Lokasi &amp; Listrik</h2></div>
+  ${AL.map(o => { const b = K.biaya[o.id], t = tempoInfo(b); return `<div class="card pad row talert ${t.cls}">
+      <span style="font-size:22px">⚠️</span><div><b>Sewa ${esc(o.nama)} · ${t.txt}</b><div style="font-size:13px">Jatuh tempo ${fTgl(b.jatuh)}${+b.bayar ? ' · ' + rp(b.bayar) : ''}</div></div><div class="sp"></div>
+      <button class="btn sm" onclick="sudahBayar('${o.id}')">${ic('check', 16)} Sudah bayar</button></div>` }).join('')}
+  <div class="stats k"><div class="stat"><span>Total sewa / bulan</span><b>${rp(T.sewa)}</b></div><div class="stat"><span>Total listrik / bulan</span><b>${rp(T.listrik)}</b></div>
+    <div class="stat"><span>Potongan profit / hari</span><b>${rp((T.sewa + T.listrik) / dm)}</b></div></div>
+  ${D.outlets.length ? `<div class="card tw"><table class="tbl"><thead><tr><th>Outlet</th><th class="r">Sewa / bulan</th><th class="r">Listrik / bulan</th><th class="r">Potongan / hari</th><th>Jatuh tempo</th><th></th></tr></thead><tbody>
+    ${D.outlets.map(o => { const b = K.biaya[o.id] || {}, t = tempoInfo(b); return `<tr><td><b>${esc(o.nama)}</b></td><td class="r">${+b.sewa ? rp(b.sewa) : '<span class="muted">belum diisi</span>'}</td>
+      <td class="r">${+b.listrik ? rp(b.listrik) : '<span class="muted">–</span>'}</td><td class="r">${rp(((+b.sewa || 0) + (+b.listrik || 0)) / dm)}</td>
+      <td class="nowrap">${t ? `${fTgl(b.jatuh)}<div><span class="badge ${t.cls}">${t.txt}</span> <span class="muted" style="font-size:12px">${(SIKLUS.find(x => x[0] === String(b.siklus || 1)) || SIKLUS[0])[1].toLowerCase()}</span></div>` : '<span class="muted">belum diisi</span>'}</td>
+      <td class="r nowrap">${t ? `<button class="btn sm" onclick="sudahBayar('${o.id}')" title="Tandai sudah bayar">${ic('check', 16)} Bayar</button>` : ''}<button class="icon-btn" onclick="editSewa('${o.id}')">${ic('edit', 18)}</button></td></tr>` }).join('')}
+  </tbody></table></div>
+  <div class="muted" style="font-size:13px;margin-top:10px">Peringatan muncul 2 hari sebelum jatuh tempo. Tekan <b>Bayar</b> setelah membayar, tanggal jatuh tempo otomatis maju ke periode berikutnya.<br>
+  Potongan per hari = (sewa + listrik per bulan) ÷ jumlah hari di bulan itu (bulan ini ${dm} hari). Kalau sewa dibayar per tahun, isi harga sewa per bulan = harga setahun ÷ 12.</div>`
+  : empty('store', 'Belum ada outlet')}`;
+}
+function editSewa(oid){
+  const K = keu(), o = outletById(oid), b = Object.assign({ sewa: 0, listrik: 0, jatuh: '', siklus: '1', bayar: 0 }, K.biaya[oid] || {});
+  b.siklus = String(b.siklus || 1);
+  formModal('Biaya ' + esc(o.nama), b, [['sewa', 'Harga sewa per bulan', 'money'], ['listrik', 'Listrik per bulan (perkiraan)', 'money'],
+    ['jatuh', 'Tanggal jatuh tempo berikutnya', 'date'], ['siklus', 'Bayar sewa', 'select', SIKLUS], ['bayar', 'Nominal sekali bayar (opsional)', 'money']], x => {
+    K.biaya[oid] = { sewa: +x.sewa || 0, listrik: +x.listrik || 0, jatuh: x.jatuh || '', siklus: +x.siklus || 1, bayar: +x.bayar || 0 }; keuDirty(); vSewa();
+  });
+}
+function sudahBayar(oid){
+  const b = keu().biaya[oid], o = outletById(oid); if (!b || !b.jatuh) return;
+  const [y, m, d] = b.jatuh.split('-').map(Number), n = +b.siklus || 1;
+  const last = new Date(y, m - 1 + n + 1, 0).getDate(), next = dkey(new Date(y, m - 1 + n, Math.min(d, last)));
+  confirmBox(`Sewa <b>${esc(o.nama)}</b> sudah dibayar?<br>Jatuh tempo berikutnya: <b>${fTgl(next)}</b>`, () => {
+    b.lunas = (b.lunas || []).concat([{ jatuh: b.jatuh, tgl: today() }]).slice(-24); b.jatuh = next; keuDirty(); vSewa(); renderNav();
+  });
+}
+
+/* ---------- 5. Hutang (cicilan per bulan) ---------- */
+// h = { id, nama, pemberi, outletId, total, cicilan, tenor (bulan), mulai (tgl jatuh tempo pertama), lunas: n cicilan sudah dibayar }
+const ymOf = k => k.slice(0, 7);
+function hutangAktif(h, ym){ if (!h.mulai || !(+h.tenor)) return false; const a = ymOf(h.mulai), b = ymAdd(a, +h.tenor - 1); return ym >= a && ym <= b }
+function tglKe(h, i){   // tanggal jatuh tempo cicilan ke-i (0 = pertama)
+  const [y, m, d] = h.mulai.split('-').map(Number), last = new Date(y, m - 1 + i + 1, 0).getDate();
+  return dkey(new Date(y, m - 1 + i, Math.min(d, last)));
+}
+function hutangInfo(h){
+  const n = +h.tenor || 0, paid = Math.min(+h.lunas || 0, n), sisaKali = n - paid;
+  const next = sisaKali > 0 && h.mulai ? tglKe(h, paid) : '';
+  return { n, paid, sisaKali, sisa: sisaKali * (+h.cicilan || 0), next, akhir: h.mulai && n ? tglKe(h, n - 1) : '', tempo: next ? tempoInfo({ jatuh: next }) : null };
+}
+const hutangAlert = () => (keu().hutang || []).filter(h => { const t = hutangInfo(h).tempo; return t && t.n <= 2 });
+function vHutang(){
+  if (!keuSiap(vHutang)) return;
+  const K = keu(), L = (K.hutang = K.hutang || []), ym = ymNow(), dm = dimOf(today());
+  const I = L.map(h => [h, hutangInfo(h)]);
+  const T = I.reduce((a, [h, i]) => ({ bln: a.bln + (hutangAktif(h, ym) ? +h.cicilan || 0 : 0), sisa: a.sisa + i.sisa }), { bln: 0, sisa: 0 });
+  $('#main').innerHTML = `<div class="bar"><h2>Hutang</h2><span class="chip muted">${L.length}</span><div class="sp"></div><button class="btn pri" onclick="editHutang()">${ic('plus', 18)} Hutang</button></div>
+  ${hutangAlert().map(h => { const i = hutangInfo(h); return `<div class="card pad row talert ${i.tempo.cls}"><span style="font-size:22px">⚠️</span>
+      <div><b>${esc(h.nama)} · ${i.tempo.txt}</b><div style="font-size:13px">Cicilan ke-${i.paid + 1} dari ${i.n} · ${rp(h.cicilan)} · jatuh tempo ${fTgl(i.next)}</div></div><div class="sp"></div>
+      <button class="btn sm" onclick="bayarHutang('${h.id}')">${ic('check', 16)} Sudah bayar</button></div>` }).join('')}
+  <div class="stats k"><div class="stat"><span>Cicilan bulan ini</span><b>${rp(T.bln)}</b></div><div class="stat"><span>Potongan profit / hari</span><b>${rp(T.bln / dm)}</b></div>
+    <div class="stat"><span>Sisa hutang (semua)</span><b>${rp(T.sisa)}</b></div></div>
+  ${L.length ? `<div class="card tw"><table class="tbl"><thead><tr><th>Hutang</th><th>Outlet</th><th class="r">Cicilan / bulan</th><th class="r">Lama</th><th>Jatuh tempo</th><th class="r">Sisa</th><th></th></tr></thead><tbody>
+    ${I.map(([h, i]) => `<tr><td><b>${esc(h.nama)}</b>${h.pemberi ? `<div class="muted" style="font-size:12px">${esc(h.pemberi)}</div>` : ''}${+h.total ? `<div class="muted" style="font-size:12px">Total ${rp(h.total)}</div>` : ''}</td>
+      <td>${esc((outletById(h.outletId) || {}).nama || 'Umum')}</td><td class="r">${rp(h.cicilan)}</td>
+      <td class="r nowrap">${i.n} bulan<div class="muted" style="font-size:12px">sudah ${i.paid}× · sisa ${i.sisaKali}×</div></td>
+      <td class="nowrap">${i.next ? `${fTgl(i.next)}<div><span class="badge ${i.tempo.cls}">${i.tempo.txt}</span></div>` : '<span class="badge ok">Lunas</span>'}${i.akhir ? `<div class="muted" style="font-size:12px">s/d ${fTgl(i.akhir)}</div>` : ''}</td>
+      <td class="r nowrap"><b>${rp(i.sisa)}</b></td>
+      <td class="r nowrap">${i.next ? `<button class="btn sm" onclick="bayarHutang('${h.id}')">${ic('check', 16)} Bayar</button>` : ''}<button class="icon-btn" onclick="editHutang('${h.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="hapusHutang('${h.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="muted" style="font-size:13px;margin-top:10px">Cicilan per bulan dipotong otomatis dari profit bersih di halaman <a class="link" onclick="go('laporan')">Laporan</a>, dibagi rata per hari, selama masa cicilan (bulan jatuh tempo pertama sampai terakhir). Peringatan muncul 2 hari sebelum jatuh tempo.</div>`
+  : empty('wallet', 'Belum ada hutang')}`;
+}
+function editHutang(id){
+  const K = keu(); K.hutang = K.hutang || [];
+  const h = K.hutang.find(x => x.id === id) || { id: uid(), nama: '', pemberi: '', outletId: '', total: 0, cicilan: 0, tenor: 12, mulai: '', lunas: 0 };
+  formModal(id ? 'Edit Hutang' : 'Hutang Baru', h, [['nama', 'Rincian hutang', 'wide', 'cth: Cicilan freezer, pinjaman bank'], ['pemberi', 'Pemberi pinjaman (opsional)', 'wide'],
+    ['outletId', 'Dibebankan ke outlet', 'select', [['', 'Umum (semua)']].concat(D.outlets.map(o => [o.id, o.nama]))], ['total', 'Total hutang (opsional)', 'money'],
+    ['cicilan', 'Nominal cicilan per bulan', 'money'], ['tenor', 'Lama (bulan)', 'money'], ['mulai', 'Tanggal jatuh tempo pertama', 'date'], ['lunas', 'Sudah dibayar (kali)', 'money']], o => {
+    if (!o.nama) return 'Rincian hutang wajib diisi';
+    if (!(+o.cicilan)) return 'Isi nominal cicilan per bulan';
+    if (!(+o.tenor)) return 'Isi lama cicilan (bulan)';
+    if (!o.mulai) return 'Isi tanggal jatuh tempo';
+    o.tenor = +o.tenor; o.lunas = Math.min(+o.lunas || 0, o.tenor);
+    upsert(K.hutang, o); keuDirty(); vHutang(); renderNav();
+  });
+}
+function bayarHutang(id){
+  const h = (keu().hutang || []).find(x => x.id === id), i = hutangInfo(h);
+  confirmBox(`Cicilan <b>${esc(h.nama)}</b> ke-${i.paid + 1} (${rp(h.cicilan)}) sudah dibayar?${i.sisaKali > 1 ? `<br>Jatuh tempo berikutnya: <b>${fTgl(tglKe(h, i.paid + 1))}</b>` : '<br><b>Ini cicilan terakhir — hutang lunas.</b>'}`, () => {
+    h.lunas = i.paid + 1; keuDirty(); vHutang(); renderNav();
+  });
+}
+function hapusHutang(id){ confirmBox('Hapus data hutang ini?', () => { keu().hutang = (keu().hutang || []).filter(x => x.id !== id); keuDirty(); vHutang(); renderNav() }, true) }
+
+/* =====================================================
    FORM GENERIK (owner)
    ===================================================== */
 let FM = {};
 function outletPick(sel){
   if (!D.outlets.length) return '';
-  return `<div class="fl">Outlet <span class="muted" style="font-weight:500">· kosong = semua</span></div><div class="chips">${D.outlets.map(o => `<label class="opt chk"><input type="checkbox" class="eOut" value="${o.id}" ${(sel || []).includes(o.id) ? 'checked' : ''}>${esc(o.nama)}</label>`).join('')}</div>`;
+  return `<div class="fl">Outlet <span class="muted" style="font-weight:500">· kosong = semua</span></div><div class="chips">${D.outlets.map(o => `<label class="opt chk ${(sel || []).includes(o.id) ? 'on' : ''}"><input type="checkbox" class="eOut" value="${o.id}" ${(sel || []).includes(o.id) ? 'checked' : ''}>${esc(o.nama)}</label>`).join('')}</div>`;
 }
 function formModal(title, obj, fields, onSave){
   FM = { obj: clone(obj), fields, onSave };
@@ -1598,7 +2055,8 @@ function formModal(title, obj, fields, onSave){
     if (t === 'money') return `<div><label class="fl">${l}</label><input class="inp money" data-k="${k}" data-t="money" inputmode="numeric" value="${fm(v)}" oninput="fmtMoney(this)"></div>`;
     if (t === 'select') return `<div><label class="fl">${l}</label><select class="inp" data-k="${k}">${o.map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></div>`;
     if (t === 'outlets') return `<div class="f2">${outletPick(v)}</div>`;
-    return `<div class="${t === 'wide' || t === 'pin' ? 'f2' : ''}"><label class="fl">${l}</label><input class="inp" data-k="${k}" ${t === 'pin' ? 'maxlength="20" autocomplete="off"' : ''} value="${esc(v ?? '')}" placeholder="${esc(o || '')}"></div>`;
+    if (t === 'date') return `<div><label class="fl">${l}</label><input class="inp" type="date" data-k="${k}" value="${esc(nz(v))}"></div>`;
+    return `<div class="${t === 'wide' || t === 'pin' ? 'f2' : ''}"><label class="fl">${l}</label><input class="inp" data-k="${k}" ${t === 'pin' ? 'maxlength="20" autocomplete="off"' : ''} value="${esc(nz(v))}" placeholder="${esc(o || '')}"></div>`;
   }).join('')}</div><div class="mf"><button class="btn pri lg grow" onclick="fmSave()">Simpan</button></div>`, 'narrow');
   setTimeout(() => { const f = $('#mbox input'); f && f.focus() }, 60);
 }
@@ -1708,7 +2166,7 @@ function renderEP(){
   </div>
   <div class="fl" style="justify-content:space-between;margin-top:14px">Grup Pilihan <span class="muted" style="font-weight:500">· ketuk untuk pakai</span><div class="sp"></div>
     <button class="link" onclick="syncEP();editGrup(null,true)">${ic('plus', 14)} Grup baru</button></div>
-  ${D.grup.length ? `<div class="chips">${D.grup.map(g => `<label class="opt chk"><input type="checkbox" class="eGrp" value="${g.id}" ${EP.grup.includes(g.id) ? 'checked' : ''}>
+  ${D.grup.length ? `<div class="chips">${D.grup.map(g => `<label class="opt chk ${EP.grup.includes(g.id) ? 'on' : ''}"><input type="checkbox" class="eGrp" value="${g.id}" ${EP.grup.includes(g.id) ? 'checked' : ''}>
       <span>${esc(g.nama)}<small style="display:block;font-weight:500">${esc(g.opsi.slice(0, 3).map(o => o.nama).join(', '))}${g.opsi.length > 3 ? ', …' : ''}</small></span></label>`).join('')}</div>`
     : `<div class="note">Belum ada grup. Tekan "+ Grup baru" untuk membuat (misal Topping).</div>`}
   <div class="row" style="gap:24px;margin-top:10px">${tog('eAktif', EP.aktif !== false, 'Aktif')}</div>
@@ -1937,6 +2395,9 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
   document.addEventListener('visibilitychange', () => { if (!document.hidden) flush() });
   flush(); tryReconnect();
 })();
+// tanda pilihan tercentang (pengganti CSS :has untuk browser lama)
+document.addEventListener('change', e => { const l = e.target.closest && e.target.closest('.opt.chk'); if (l) l.classList.toggle('on', e.target.checked) });
+window.__ok = true; (function(){ var o = document.getElementById('oldb'); if (o) o.remove() })();
 </script>
 </body>
 </html>
