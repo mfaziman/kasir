@@ -1157,7 +1157,7 @@ function esc_pos(){
     lines: (s, ind = '') => { wrap(s, PS.width - ind.length).forEach(l => a.line(ind + l)); return a },
     init: () => a.raw(0x1b, 0x40), center: () => a.raw(0x1b, 0x61, 1), left: () => a.raw(0x1b, 0x61, 0),
     bold: on => a.raw(0x1b, 0x45, on ? 1 : 0), size: (w, h) => a.raw(0x1d, 0x21, ((w - 1) << 4) | (h - 1)),
-    hr: () => a.line('-'.repeat(PS.width)), end: () => a.raw(0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0),
+    hr: () => a.line('-'.repeat(PS.width)), end: () => a.raw(0x1b, 0x64, 2),
     bytes: () => new Uint8Array(b)
   };
   return a;
