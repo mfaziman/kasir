@@ -330,8 +330,8 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '42';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '33';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '43';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '34';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -394,6 +394,7 @@ const I = {
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   save:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  down:'<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   bag:'<path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
   chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -1761,7 +1762,7 @@ function vDash(){
   if (DSRC === null) DSRC = D.set.gasUrl ? 'cloud' : 'local';
   const head = st => `<div class="bar"><h2>Pantau</h2><input type="date" class="inp sm" value="${DASHDATE}" onchange="DASHDATE=this.value;vDash()">
     <div class="seg sm">${[['cloud', 'Semua (Sheets)'], ['local', 'Perangkat ini']].map(([v, l]) => `<button class="${DSRC === v ? 'on' : ''}" onclick="DSRC='${v}';vDash()">${l}</button>`).join('')}</div>
-    <div class="sp"></div>${st}</div><div id="btlBanner">${BTLB}</div>`;
+    <div class="sp"></div>${st}</div>${rekapBanner()}<div id="btlBanner">${BTLB}</div>`;
   if (!vDash.cek || Date.now() - vDash.cek > 60000){ vDash.cek = Date.now(); setTimeout(cekBatalMenunggu, 50) }
   if (DSRC === 'local' || !D.set.gasUrl){ m.innerHTML = head('') + dashBody(localSummary(date)); return fillMenuShift(date) }
   const ok = online();
@@ -1927,7 +1928,7 @@ function vLaporan(){
     const tbl = (head, list) => `<div class="card tw"><table class="tbl wide"><thead><tr><th>${head}</th><th class="r">Closing</th>${COL.map(([k, l]) => `<th class="r ${k === 'bersih' ? 'hb' : ''}">${l}</th>`).join('')}</tr></thead><tbody>
       ${list.map(([lab, s]) => `<tr><td><b>${lab}</b></td><td class="r">${s.n}</td>${COL.map(([k]) => `<td class="r ${k === 'bersih' ? 'hb' : ''}">${cell(k, s[k])}</td>`).join('')}</tr>`).join('')}
       </tbody><tfoot><tr><td>Total</td><td class="r">${T.n}</td>${COL.map(([k]) => `<td class="r ${k === 'bersih' ? 'hb' : ''}">${cell(k, T[k])}</td>`).join('')}</tr></tfoot></table></div>`;
-    m.innerHTML = `<div class="bar"><h2>Laporan Closing</h2>${srcBadge(src)}<div class="sp"></div><button class="icon-btn" onclick="delete CLC['${RG.from}_${RG.to}'];vLaporan()">${ic('refresh')}</button></div>
+    m.innerHTML = `${rekapBanner()}<div class="bar"><h2>Laporan Closing</h2>${srcBadge(src)}<div class="sp"></div><button class="btn sm" onclick="rekapModal()">${ic('down', 16)} Rekap PDF</button><button class="icon-btn" onclick="delete CLC['${RG.from}_${RG.to}'];vLaporan()">${ic('refresh')}</button></div>
     <div class="bar">${rgBar()}</div>
     <div class="muted" style="margin:-6px 0 12px;font-size:13px">${fTgl(RG.from)}${RG.from !== RG.to ? ' – ' + fTgl(RG.to) : ''} · semua outlet · ${days.length} hari · gaji &amp; sewa dipotong otomatis per hari dari profit kotor</div>
     <div class="stats k">
@@ -2414,6 +2415,30 @@ function salinTier(oid){
 }
 function setPoin(pid, v){ const p = D.produk.find(x => x.id === pid); if (!p) return; p.poin = +String(v).replace(',', '.') || 0; dirty(); delete RWC[RWM]; vReward() }
 
+/* ---------- REKAP BULANAN PDF (Owner) ---------- */
+const ymLalu = () => ymAdd(ymNow(), -1);
+async function downloadRekap(ym){
+  if (!D.set.gasUrl || !online()) return toast('Butuh internet untuk membuat rekap', 'bad');
+  toast(`Membuat rekap ${fBln(ym)}… (bisa ±30 detik)`, 'warn');
+  try{
+    const j = await getApi(`action=rekappdf&ym=${ym}&pin=${encodeURIComponent(D.pinAuth || D.set.ownerPin || '')}`, 120000);
+    if (!j.ok) throw new Error(j.err === 'pin' ? 'PIN Owner tidak cocok — login Owner lagi' : j.err);
+    const bin = atob(j.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = url; a.download = j.nama || `Rekap ${fBln(ym)}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+    D.rekapDL = D.rekapDL || {}; D.rekapDL[ym] = new Date().toISOString(); save();
+    toast(`Rekap ${fBln(ym)} di-download`); if (VIEW === 'dash' || VIEW === 'laporan') go(VIEW);
+  }catch(e){ toast(e.message || 'Gagal membuat rekap', 'bad') }
+}
+function rekapModal(){
+  const L = [0, 1, 2, 3].map(n => ymAdd(ymNow(), -n));
+  openModal(`<div class="mh"><h3>Download rekap bulanan (PDF)</h3>${xbtn()}</div>
+    <div class="muted" style="font-size:13px;margin-bottom:10px">Isi: ringkasan keuangan, per outlet, omzet per hari, penjualan per menu, closing per shift, bahan terpakai, belanja, gaji, bonus, dan audit. Spreadsheet hanya menyimpan <b>3 bulan terakhir</b> — download rekap setiap bulan sebagai arsip.</div>
+    ${L.map(ym => `<button class="btn full" style="margin-bottom:8px;justify-content:space-between" onclick="closeModal();downloadRekap('${ym}')"><span>${ic('down', 18)} ${fBln(ym)}${ym === ymNow() ? ' (berjalan)' : ''}</span>${(D.rekapDL || {})[ym] ? '<span class="badge ok">sudah</span>' : ''}</button>`).join('')}`, 'narrow');
+}
+const rekapBanner = () => isOwner() && !(D.rekapDL || {})[ymLalu()] && +today().slice(8) <= 15
+  ? `<div class="card pad row talert warn" style="margin-bottom:14px"><span style="font-size:22px">📄</span><div><b>Bulan ${fBln(ymLalu())} sudah selesai</b><div style="font-size:13px">Download rekapnya (PDF) untuk arsip. Data lebih dari 3 bulan akan dibersihkan dari spreadsheet.</div></div><div class="sp"></div><button class="btn sm pri" onclick="downloadRekap('${ymLalu()}')">${ic('down', 16)} Download PDF</button></div>` : '';
+
 /* ---------- KEUANGAN (Owner): arus kas harian + saldo berjalan ---------- */
 const KBL = {};
 function vKeuangan(){
@@ -2448,7 +2473,7 @@ function vKeuangan(){
     const adaL = T.listrik > 0 || P.listrik > 0, adaH = T.hutang > 0 || P.hutang > 0;
     const kol = [['masuk', 'Uang masuk'], ['peng', 'Pengeluaran kasir'], ['belanja', 'Belanja'], ['gaji', 'Gaji'], ['sewa', 'Sewa']].concat(adaL ? [['listrik', 'Listrik']] : [], adaH ? [['hutang', 'Cicilan']] : [], [['keluar', 'Total keluar'], ['saldo', 'Saldo akhir']]);
     const hk = Object.keys(hari).filter(k => k >= from && k <= end).sort().reverse();
-    m.innerHTML = `<div class="bar"><h2>Keuangan</h2>${srcBadge(src)}<div class="sp"></div><button class="btn sm" onclick="editSaldo()">${ic('edit', 16)} Saldo awal</button>
+    m.innerHTML = `${rekapBanner()}<div class="bar"><h2>Keuangan</h2>${srcBadge(src)}<div class="sp"></div><button class="btn sm" onclick="rekapModal()">${ic('down', 16)} Rekap PDF</button><button class="btn sm" onclick="editSaldo()">${ic('edit', 16)} Saldo awal</button>
         <button class="icon-btn" onclick="delete CLC['${start}_${end}'];delete KBL['${bk}'];vKeuangan()">${ic('refresh')}</button></div>
       <div class="bar">${rgBar()}</div>
       <div class="muted" style="margin:-6px 0 12px;font-size:13px">${fTgl(from)}${from !== end ? ' – ' + fTgl(end) : ''} · semua outlet · dibandingkan dengan ${len} hari sebelumnya.
