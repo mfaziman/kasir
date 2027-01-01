@@ -344,7 +344,7 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '45';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const APP_V = '46';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
 const GS_MIN = '35';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
@@ -2610,7 +2610,7 @@ function vBelanja(){
               <button class="icon-btn" onclick="delete bljDraft().r['${q(x.k)}'];save();vBelanja()">${ic('x', 16)}</button></div>` }).join('')}</div>`).join('')
             : `<div class="pad muted" style="font-size:14px">Ketuk bahan di katalog untuk memasukkan ke daftar belanja.</div>`}
           <div class="pad bljfoot2"><div class="row"><span class="muted">Total · ${nIsi} bahan</span><div class="sp"></div><b style="font-size:20px">${rp(total)}</b></div>
-            <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" ${daftar.length || perlu.length ? '' : 'disabled'} onclick="bljWA()" style="color:#1f9d6a">${ic('up', 18)} Kirim ke WA</button>
+            <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" ${daftar.length || perlu.length ? '' : 'disabled'} onclick="bljWA()" style="color:#1f9d6a">${ic('copy', 18)} Teks WA</button>
               <button class="btn pri grow" ${nIsi ? '' : 'disabled'} onclick="simpanBelanja()">${ic('check', 18)} Simpan belanja</button></div></div>
         </div>
       </div>
@@ -2639,21 +2639,38 @@ function bljSet(k, f, v){
   const r = bljDraft().r[k]; if (!r) return;
   r[f] = f === 'harga' ? num(v) : (+String(v).replace(',', '.') || 0); save(); vBelanja();
 }
-function bljWA(){
-  const Dr = bljDraft(), G = bljInfo(), daftar = Object.keys(Dr.r).map(k => Object.assign({ k }, Dr.r[k]));
-  const L = [`*DAFTAR BELANJA*`, `📅 ${fTgl(Dr.tgl)}`, ''];
+let BLWH = false;   // tampilkan harga di teks WA
+function bljTeks(){
+  const Dr = bljDraft(), G = bljInfo(), daftar = Object.keys(Dr.r).map(k => Object.assign({ k }, Dr.r[k])).filter(x => bljVal(x.k).qty > 0);
   const grp = {}; daftar.forEach(x => { const t = tempatOf(x.nama) || 'Lainnya'; (grp[t] = grp[t] || []).push(x) });
+  const L = [`🛒 *BELANJA ${fTgl(Dr.tgl).toUpperCase()}*`];
   let tot = 0;
   TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]).forEach(t => {
     const sub = grp[t].reduce((a, x) => { const v = bljVal(x.k); return a + v.qty * v.harga }, 0); tot += sub;
-    L.push(`🛒 *${t}*${sub ? ' — ' + rp(sub) : ''}`);
-    grp[t].forEach(x => { const v = bljVal(x.k); L.push(`▫️ ${x.nama}: ${fq(v.qty)} ${x.satuan || ''}${v.harga ? ` × ${rp(v.harga)} = ${rp(v.qty * v.harga)}` : ''}`) });
-    L.push('');
+    L.push('', `*${t.toUpperCase()}*`);
+    grp[t].forEach(x => { const v = bljVal(x.k); L.push(`☐ ${x.nama} — ${fq(v.qty)} ${x.satuan || ''}`.trim() + (BLWH && v.harga ? `  (${rp(v.qty * v.harga)})` : '')) });
+    if (BLWH && sub) L.push(`   _Subtotal ${rp(sub)}_`);
   });
-  if (daftar.length) L.push(`💰 *Total: ${rp(tot)}*`, '');
-  const sisa = Object.keys(G).filter(k => G[k].perlu && !Dr.r[k]);
-  if (sisa.length){ L.push('⚠️ *Habis/menipis (belum di daftar):*'); sisa.forEach(k => L.push(`▫️ ${G[k].nama} — ${G[k].out.filter(o => o.status === 'Habis' || o.status === 'Menipis').map(o => `${o.o}: ${o.q === null ? '-' : fq(o.q)}`).join(', ')}`)) }
-  window.open('https://wa.me/?text=' + encodeURIComponent(L.join('\n')), '_blank');
+  if (BLWH && tot) L.push('', `💰 *Total ${rp(tot)}*`);
+  const sisa = Object.keys(G).filter(k => G[k].perlu && !(bljVal(k).qty > 0)).map(k => G[k].nama);
+  if (sisa.length) L.push('', `⚠️ _Stok habis/menipis belum dibeli: ${sisa.join(', ')}_`);
+  return daftar.length || sisa.length ? L.join('\n') : '';
+}
+function bljWA(){
+  const t = bljTeks();
+  if (!t) return toast('Daftar belanja masih kosong', 'warn');
+  openModal(`<div class="mh"><h3>Preview daftar belanja</h3>${xbtn()}</div>
+    <label class="tog" style="margin:0 0 8px"><input type="checkbox" ${BLWH ? 'checked' : ''} onchange="BLWH=this.checked;$('#waTxt').value=bljTeks()"><span></span>Tampilkan harga</label>
+    <textarea id="waTxt" class="inp" style="height:46vh;font-family:ui-monospace,monospace;font-size:13.5px;line-height:1.5;white-space:pre-wrap">${esc(t)}</textarea>
+    <div class="note" style="margin-top:6px">Teks boleh diedit dulu sebelum disalin.</div>
+    <div class="mf"><button class="btn grow" onclick="salinWA()">${ic('copy', 18)} Salin</button>
+      <button class="btn pri grow" style="background:#1f9d6a;border-color:#1f9d6a" onclick="window.open('https://wa.me/?text='+encodeURIComponent($('#waTxt').value),'_blank')">${ic('up', 18)} Buka WA</button></div>`, 'narrow');
+}
+function salinWA(){
+  const t = $('#waTxt').value;
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Daftar belanja disalin')).catch(() => {
+    const a = $('#waTxt'); a.select(); document.execCommand('copy'); toast('Daftar belanja disalin');
+  });
 }
 function simpanBelanja(){
   const Dr = bljDraft(), items = [];
