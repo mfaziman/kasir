@@ -217,7 +217,21 @@ em.nv{font-style:normal}.nbad{color:var(--bad)}
 .split{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eef0f4}.split i{display:block;height:100%}
 .talert{margin-bottom:12px;gap:12px;flex-wrap:wrap}.talert.warn{background:var(--warn-soft);border-color:#f3d9a8}.talert.bad{background:var(--bad-soft);border-color:#f5c2c4}
 .smb{font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#eef6f1;color:var(--ok);margin-left:4px;white-space:nowrap}.smb.warn{background:var(--warn-soft);color:var(--warn)}.smb.bad{background:var(--bad-soft);color:var(--bad)}
-.tbl.blj td,.tbl.blj th{padding:8px 10px}.bljfoot{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.tbl.blj td,.tbl.blj th{padding:8px 10px}
+.bljwrap{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start}
+@media(max-width:980px){.bljwrap{grid-template-columns:1fr}}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.bcard{position:relative;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:86px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.bcard.tipis{background:#fffaf0;border-color:#f3d9a8}.bcard.habis{background:#fff5f5;border-color:#f5c2c4}.bcard.on{outline:2px solid var(--pri);outline-offset:-1px}
+.bcard b{padding-right:30px}.bcard .bq{position:absolute;top:8px;right:8px;background:var(--pri);color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:2px 7px}
+.bljlist{position:sticky;top:8px;overflow:hidden}.bgrp{padding:10px 14px;border-bottom:1px solid var(--line)}.bitem{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px dashed var(--line)}
+.qbox{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}.qbox button{width:30px;height:34px;font-size:18px;font-weight:700}.qbox input{width:46px;height:34px;border:0;text-align:center;font-weight:700;font-size:15px}
+.bljfoot2{background:#fafbfd}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.chips .chip{white-space:nowrap}.chips .chip.on{background:var(--text);color:#fff}.bljfoot{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.kas{margin-bottom:18px;overflow:hidden}.kas table{width:100%;border-collapse:collapse;font-size:15px}.kas td{padding:9px 16px;border-bottom:1px solid #f1f2f5}
+.kas .ksec td{background:#f6f7fa;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);padding:7px 16px}
+.kas .kasin{display:inline-block;width:14px}.kas .kh td{font-weight:800;font-size:16px}.kas .ktot td{font-weight:800}.kas .ktot.in td:nth-child(2){color:var(--ok)}.kas .ktot.out td:nth-child(2){color:var(--bad)}
+.kas .akhir td{background:var(--ok);color:#fff;font-size:18px;border:0}.kas .akhir.min td{background:var(--bad)}.kas .kvs{width:150px;font-size:11px;font-weight:700}.kas .kvs .vs{display:inline}.kas .akhir .kvs{color:#fff}
 .stat .vs{font-size:11px;font-weight:700;margin-top:4px}.stat .vs span{font-weight:500;opacity:.7}.stat .vs.up{color:var(--ok)}.stat .vs.dn{color:var(--bad)}.stat.big .vs{color:#fff}
 .rwcalc{margin-top:8px;background:#f6faf8;border-radius:10px;padding:8px 12px;font-size:13px}.rwcalc div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
 .tbl.tier td,.tbl.tier th{padding:6px 8px}.tbl.tier .inp{width:100%;min-width:70px}.tbl.tier tr.on td{background:#eaf6ef;font-weight:700}
@@ -330,8 +344,8 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '43';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '34';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '45';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '35';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -595,7 +609,7 @@ function renderTop(){
   const sel = isOwner() && D.outlets.length
     ? `<select class="inp sm" onchange="S.outletId=this.value;setSes(S);CART=[];go(VIEW)">${D.outlets.map(x => `<option value="${x.id}" ${x.id === S.outletId ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>`
     : `<span class="chip">${ic('store', 16)} ${esc(o ? o.nama : '—')}</span>`;
-  $('#top').innerHTML = `<button id="menuBtn" class="icon-btn menu-btn" onclick="bukaMenu()" title="Menu"></button>${sel}<span class="chip muted who">${ic('user', 16)} ${esc(S.nama)}</span>
+  $('#top').innerHTML = `<button id="menuBtn" class="icon-btn menu-btn" onclick="bukaMenu()" title="Menu">${ic('menu', 22)}${navList().some(([v]) => !NAV_UTAMA.includes(v) && navBadge(v)) ? '<i class="nb dot"></i>' : ''}</button>${sel}<span class="chip muted who">${ic('user', 16)} ${esc(S.nama)}</span>
     ${curSesi() ? `<button class="chip pri" onclick="go('closing')">${ic('clock', 16)}<span class="tx">Shift</span> ${curSesi().shift}</button>` : `<button class="chip bad" onclick="go('kasir')">${ic('clock', 16)}<span class="tx">Shift tutup</span></button>`}<div class="sp"></div>
     <button id="prnChip" class="chip" onclick="printerModal()"></button>
     ${isOwner() && D.masterDirty && D.set.gasUrl ? `<button class="chip pri" onclick="pushMaster()">${ic('up', 16)}<span class="tx">Kirim master</span></button>` : ''}
@@ -2457,54 +2471,53 @@ function vKeuangan(){
       const c = sumR(rows.filter(r => r.tgl === k)), b = { gaji: 0, sewa: 0, listrik: 0, hutang: 0 };
       ids.forEach(id => { const x = biayaHari(k, id); b.gaji += x.gaji; b.sewa += x.sewa; b.listrik += x.listrik; b.hutang += x.hutang });
       const belanja = bel.filter(x => x.tgl === k).reduce((a, x) => a + x.subtotal, 0) + D.queue.filter(q => q.type === 'belanja' && q.data.tanggal === k).reduce((a, q) => a + q.data.items.reduce((s, i) => s + i.qty * i.harga, 0), 0);
-      const masuk = c.tunai + c.qris + c.transfer, keluar = c.peng + belanja + b.gaji + b.sewa + b.listrik + b.hutang;
-      hari[k] = { omzet: c.omzet, tunai: c.tunai, qris: c.qris, transfer: c.transfer, masuk, peng: c.peng, belanja, gaji: b.gaji, sewa: b.sewa, listrik: b.listrik, hutang: b.hutang, keluar, bersih: masuk - keluar };
+      const lain = (K.pengLain || []).filter(x => x.tgl === k).reduce((a, x) => a + (+x.nom || 0), 0);
+      const masuk = c.tunai + c.qris + c.transfer, keluar = c.peng + belanja + lain + b.gaji + b.sewa + b.listrik + b.hutang;
+      hari[k] = { omzet: c.omzet, tunai: c.tunai, qris: c.qris, transfer: c.transfer, masuk, peng: c.peng, belanja, lain, gaji: b.gaji, sewa: b.sewa, listrik: b.listrik, hutang: b.hutang, keluar, bersih: masuk - keluar };
     }
     // saldo berjalan mulai tanggal saldo awal
     let sal = null;
-    Object.keys(hari).sort().forEach(k => { if (SA.tgl && k === SA.tgl) sal = +SA.nominal || 0; if (sal !== null){ sal += hari[k].bersih; hari[k].saldo = sal } });
-    const sum = (a, b) => { const T = { omzet: 0, tunai: 0, qris: 0, transfer: 0, masuk: 0, peng: 0, belanja: 0, gaji: 0, sewa: 0, listrik: 0, hutang: 0, keluar: 0, bersih: 0 };
+    Object.keys(hari).sort().forEach(k => { if (SA.tgl && k === SA.tgl) sal = +SA.nominal || 0; if (sal !== null){ hari[k].awal = sal; sal += hari[k].bersih; hari[k].saldo = sal } });
+    const sum = (a, b) => { const T = { omzet: 0, tunai: 0, qris: 0, transfer: 0, masuk: 0, peng: 0, belanja: 0, lain: 0, gaji: 0, sewa: 0, listrik: 0, hutang: 0, keluar: 0, bersih: 0 };
       Object.keys(hari).filter(k => k >= a && k <= b).forEach(k => Object.keys(T).forEach(f => T[f] += hari[k][f])); return T };
-    const T = sum(from, end), P = sum(pFrom, pTo);
+    const mulai = SA.tgl && SA.tgl > from && SA.tgl <= end ? SA.tgl : from;   // kas dihitung mulai tanggal saldo awal bila jatuh di tengah periode
+    const T = sum(mulai, end), P = sum(pFrom, pTo);
     const dSal = k => hari[k] && hari[k].saldo !== undefined ? hari[k].saldo : null;
-    const salAwal = dSal(addD(from, -1)) !== null ? dSal(addD(from, -1)) : (SA.tgl && SA.tgl >= from && SA.tgl <= end ? +SA.nominal : null), salAkhir = dSal(end);
+    const salAwal = hari[mulai] && hari[mulai].awal !== undefined ? hari[mulai].awal : null, salAkhir = dSal(end);
     const vs = (a, b, naikBaik) => { if (!b) return ''; const d = (a - b) / Math.abs(b) * 100, baik = naikBaik ? d >= 0 : d <= 0;
       return `<div class="vs ${baik ? 'up' : 'dn'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}% <span>vs periode lalu</span></div>` };
     const adaL = T.listrik > 0 || P.listrik > 0, adaH = T.hutang > 0 || P.hutang > 0;
-    const kol = [['masuk', 'Uang masuk'], ['peng', 'Pengeluaran kasir'], ['belanja', 'Belanja'], ['gaji', 'Gaji'], ['sewa', 'Sewa']].concat(adaL ? [['listrik', 'Listrik']] : [], adaH ? [['hutang', 'Cicilan']] : [], [['keluar', 'Total keluar'], ['saldo', 'Saldo akhir']]);
+    const kol = [['awal', 'Saldo awal'], ['masuk', 'Pemasukan'], ['gaji', 'Gaji karyawan'], ['belanja', 'Belanja bahan'], ['sewa', 'Sewa lokasi']].concat(adaL ? [['listrik', 'Listrik']] : [], adaH ? [['hutang', 'Cicilan hutang']] : [], [['peng', 'Pengeluaran kasir'], ['lain', 'Pengeluaran lain'], ['keluar', 'Total pengeluaran'], ['saldo', 'Saldo akhir']]);
     const hk = Object.keys(hari).filter(k => k >= from && k <= end).sort().reverse();
     m.innerHTML = `${rekapBanner()}<div class="bar"><h2>Keuangan</h2>${srcBadge(src)}<div class="sp"></div><button class="btn sm" onclick="rekapModal()">${ic('down', 16)} Rekap PDF</button><button class="btn sm" onclick="editSaldo()">${ic('edit', 16)} Saldo awal</button>
         <button class="icon-btn" onclick="delete CLC['${start}_${end}'];delete KBL['${bk}'];vKeuangan()">${ic('refresh')}</button></div>
       <div class="bar">${rgBar()}</div>
       <div class="muted" style="margin:-6px 0 12px;font-size:13px">${fTgl(from)}${from !== end ? ' – ' + fTgl(end) : ''} · semua outlet · dibandingkan dengan ${len} hari sebelumnya.
         ${SA.tgl ? `Saldo awal <b>${rp(SA.nominal)}</b> per ${fTgl(SA.tgl)}.` : '<b class="nbad">Saldo awal belum diisi</b> — tekan "Saldo awal" supaya saldo berjalan bisa dihitung.'}</div>
-      <h3 class="ct">Uang masuk</h3>
-      <div class="stats k">
-        <div class="stat big"><span>Total omzet</span><b>${rp(T.omzet)}</b>${vs(T.omzet, P.omzet, 1)}</div>
-        <div class="stat"><span>Cash</span><b>${rp(T.tunai)}</b>${vs(T.tunai, P.tunai, 1)}</div>
-        <div class="stat"><span>QRIS</span><b>${rp(T.qris)}</b>${vs(T.qris, P.qris, 1)}</div>
-        <div class="stat"><span>Transfer</span><b>${rp(T.transfer)}</b>${vs(T.transfer, P.transfer, 1)}</div>
-      </div>
-      <h3 class="ct">Uang keluar</h3>
-      <div class="stats k">
-        <div class="stat"><span>Pengeluaran kasir</span><b>${rp(T.peng)}</b>${vs(T.peng, P.peng)}</div>
-        <div class="stat"><span>Belanja bahan</span><b>${rp(T.belanja)}</b>${vs(T.belanja, P.belanja)}</div>
-        <div class="stat"><span>Gaji karyawan</span><b>${rp(T.gaji)}</b></div>
-        <div class="stat"><span>Sewa lokasi</span><b>${rp(T.sewa)}</b></div>
-        ${adaL ? `<div class="stat"><span>Listrik</span><b>${rp(T.listrik)}</b></div>` : ''}${adaH ? `<div class="stat"><span>Cicilan hutang</span><b>${rp(T.hutang)}</b></div>` : ''}
-        <div class="stat" style="background:var(--bad-soft);border-color:#f5c2c4"><span>Total keluar</span><b>${rp(T.keluar)}</b>${vs(T.keluar, P.keluar)}</div>
-      </div>
-      <h3 class="ct">Saldo</h3>
-      <div class="stats k">
-        <div class="stat"><span>Saldo awal periode</span><b>${salAwal === null ? '–' : rp(salAwal)}</b></div>
-        <div class="stat"><span>Arus bersih (masuk − keluar)</span><b>${neg(T.bersih)}</b>${vs(T.bersih, P.bersih, 1)}</div>
-        <div class="stat big" style="${salAkhir !== null && salAkhir < 0 ? 'background:var(--bad);border-color:var(--bad)' : 'background:var(--ok);border-color:var(--ok)'}"><span>Saldo akhir</span><b>${salAkhir === null ? '–' : rp(salAkhir)}</b></div>
-      </div>
-      <h3 class="ct" style="margin-top:6px">Per hari</h3>
+      ${(() => { const baris = (l, v, p, cls, sub, naikBaik) => `<tr class="${cls || ''}"><td>${sub ? '<span class="kasin"></span>' : ''}${l}</td><td class="r">${v}</td><td class="r kvs">${p === undefined ? '' : vs(+String(v).replace(/[^\d-]/g, '') || 0, p, naikBaik).replace('<div', '<span').replace('</div>', '</span>')}</td></tr>`;
+        const pengs = [['gaji', 'Gaji karyawan'], ['belanja', 'Belanja bahan'], ['sewa', 'Sewa lokasi']].concat(adaL ? [['listrik', 'Listrik']] : [], adaH ? [['hutang', 'Cicilan hutang']] : [], [['peng', 'Pengeluaran kasir (closing)'], ['lain', 'Pengeluaran lain (Owner)']]);
+        return `<div class="card kas"><table>
+          <tr class="kh"><td>Saldo awal${mulai !== from ? ` <span class="muted" style="font-weight:500;font-size:12px">(per ${fTgl(mulai)})</span>` : ''}</td><td class="r">${salAwal === null ? '–' : rp(salAwal)}</td><td></td></tr>
+          <tr class="ksec"><td colspan="3">PEMASUKAN</td></tr>
+          ${baris('Cash', rp(T.tunai), P.tunai, '', 1, 1)}${baris('QRIS', rp(T.qris), P.qris, '', 1, 1)}${baris('Transfer', rp(T.transfer), P.transfer, '', 1, 1)}
+          <tr class="ktot in"><td>Total pemasukan <span class="muted" style="font-weight:500;font-size:12px">(omzet ${rp(T.omzet)})</span></td><td class="r">+ ${rp(T.masuk)}</td><td class="r kvs">${vs(T.masuk, P.masuk, 1).replace('<div', '<span').replace('</div>', '</span>')}</td></tr>
+          <tr class="ksec"><td colspan="3">PENGELUARAN</td></tr>
+          ${pengs.map(([k, l]) => baris(l, rp(T[k]), k === 'gaji' || k === 'sewa' || k === 'listrik' || k === 'hutang' ? undefined : P[k], '', 1, 0)).join('')}
+          <tr class="ktot out"><td>Total pengeluaran</td><td class="r">− ${rp(T.keluar)}</td><td class="r kvs">${vs(T.keluar, P.keluar).replace('<div', '<span').replace('</div>', '</span>')}</td></tr>
+          <tr class="kh akhir ${salAkhir !== null && salAkhir < 0 ? 'min' : ''}"><td>Saldo akhir</td><td class="r">${salAkhir === null ? '–' : rp(salAkhir)}</td><td class="r kvs" style="font-size:12px">${salAwal !== null && salAkhir !== null ? (salAkhir - salAwal >= 0 ? '▲ ' : '▼ ') + rp(Math.abs(salAkhir - salAwal)) : ''}</td></tr>
+        </table></div>` })()}
+      <div class="row" style="margin:6px 0 8px"><h3 class="ct" style="margin:0">Pengeluaran lain (diisi Owner)</h3><div class="sp"></div><button class="btn sm pri" onclick="editPengLain()">${ic('plus', 16)} Pengeluaran</button></div>
+      ${(() => { const L = (K.pengLain || []).filter(x => x.tgl >= from && x.tgl <= end).sort((a, b) => a.tgl < b.tgl ? 1 : -1);
+        return L.length ? `<div class="card tw" style="margin-bottom:16px"><table class="tbl"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="r">Nominal</th><th></th></tr></thead><tbody>
+          ${L.map(x => `<tr><td class="nowrap">${fTgl(x.tgl)}</td><td><b>${esc(x.ket)}</b></td><td class="muted">${esc(x.kat || '–')}</td><td class="r"><b>${rp(x.nom)}</b></td>
+            <td class="r nowrap"><button class="icon-btn" onclick="editPengLain('${x.id}')">${ic('edit', 16)}</button><button class="icon-btn" onclick="hapusPengLain('${x.id}')">${ic('trash', 16)}</button></td></tr>`).join('')}
+          </tbody><tfoot><tr><td colspan="3">Total</td><td class="r">${rp(L.reduce((a, x) => a + (+x.nom || 0), 0))}</td><td></td></tr></tfoot></table></div>`
+          : '<div class="card pad muted" style="margin-bottom:16px;font-size:14px">Belum ada. Catat di sini pengeluaran mendadak seperti beli peralatan, servis, atau perbaikan.</div>' })()}
+      <h3 class="ct" style="margin-top:6px">Buku kas per hari</h3>
       <div class="card tw"><table class="tbl wide"><thead><tr><th>Tanggal</th>${kol.map(([k, l]) => `<th class="r ${k === 'saldo' ? 'hb' : ''}">${l}</th>`).join('')}</tr></thead><tbody>
-        ${hk.map(k => { const h = hari[k]; return `<tr><td class="nowrap"><b>${fTgl(k)}</b></td>${kol.map(([f]) => `<td class="r ${f === 'saldo' ? 'hb' : ''}">${f === 'saldo' ? (h.saldo === undefined ? '–' : neg(h.saldo)) : f === 'masuk' ? `<b style="color:var(--ok)">${rp(h[f])}</b>` : h[f] ? (f === 'keluar' ? `<b class="nbad">${rp(h[f])}</b>` : rp(h[f])) : '–'}</td>`).join('')}</tr>` }).join('')}
-      </tbody><tfoot><tr><td>Total</td>${kol.map(([f]) => `<td class="r ${f === 'saldo' ? 'hb' : ''}">${f === 'saldo' ? (salAkhir === null ? '–' : rp(salAkhir)) : rp(T[f])}</td>`).join('')}</tr></tfoot></table></div>
-      <div class="muted" style="font-size:13px;margin-top:10px">Uang masuk = cash + QRIS + transfer dari closing semua outlet. Keluar = pengeluaran yang diinput kasir saat closing + belanja bahan (halaman Belanja) + gaji &amp; sewa${adaL ? ' &amp; listrik' : ''}${adaH ? ' &amp; cicilan' : ''} (nominal bulanan ÷ jumlah hari). Saldo akhir hari ini = saldo akhir kemarin + uang masuk − uang keluar.</div>`;
+        ${hk.map(k => { const h = hari[k]; return `<tr><td class="nowrap"><b>${fTgl(k)}</b></td>${kol.map(([f]) => `<td class="r ${f === 'saldo' ? 'hb' : ''}">${f === 'saldo' || f === 'awal' ? (h[f] === undefined ? '–' : neg(h[f])) : f === 'masuk' ? `<b style="color:var(--ok)">${rp(h[f])}</b>` : h[f] ? (f === 'keluar' ? `<b class="nbad">${rp(h[f])}</b>` : rp(h[f])) : '–'}</td>`).join('')}</tr>` }).join('')}
+      </tbody><tfoot><tr><td>Total</td>${kol.map(([f]) => `<td class="r ${f === 'saldo' ? 'hb' : ''}">${f === 'saldo' ? (salAkhir === null ? '–' : rp(salAkhir)) : f === 'awal' ? (salAwal === null ? '–' : rp(salAwal)) : rp(T[f])}</td>`).join('')}</tr></tfoot></table></div>
+      <div class="muted" style="font-size:13px;margin-top:10px">Uang masuk = cash + QRIS + transfer dari closing semua outlet. Keluar = pengeluaran yang diinput kasir saat closing + belanja bahan (halaman Belanja) + pengeluaran lain (diisi Owner) + gaji &amp; sewa${adaL ? ' &amp; listrik' : ''}${adaH ? ' &amp; cicilan' : ''} (nominal bulanan ÷ jumlah hari). Saldo akhir hari ini = saldo akhir kemarin + uang masuk − uang keluar.</div>`;
   };
   ambilClosing(start, end, (rows, src) => {
     if (KBL[bk] || !D.set.gasUrl || !online()) return draw(rows, src);
@@ -2512,6 +2525,17 @@ function vKeuangan(){
     getApi(`action=belanjalist&from=${start}&to=${end}&pin=${pin}`, 30000).then(j => { KBL[bk] = { rows: j.ok ? j.rows || [] : [] }; draw(rows, src) }).catch(() => { KBL[bk] = { rows: [] }; draw(rows, src) });
   });
 }
+const KAT_LAIN = ['Peralatan', 'Perbaikan / servis', 'Operasional', 'Transportasi', 'Lainnya'];
+function editPengLain(id){
+  const K = keu(); K.pengLain = K.pengLain || [];
+  const x = K.pengLain.find(p => p.id === id) || { id: uid(), tgl: today(), ket: '', kat: 'Peralatan', nom: 0 };
+  formModal(id ? 'Edit pengeluaran' : 'Pengeluaran lain', x, [['tgl', 'Tanggal', 'date'], ['ket', 'Keterangan', 'wide', 'cth: beli blender, servis kulkas'],
+    ['kat', 'Kategori', 'select', KAT_LAIN.map(k => [k, k])], ['nom', 'Nominal', 'money']], o => {
+    if (!o.ket) return 'Isi keterangan'; if (!(+o.nom)) return 'Isi nominal';
+    o.nom = +o.nom; upsert(K.pengLain, o); keuDirty(); vKeuangan();
+  });
+}
+function hapusPengLain(id){ confirmBox('Hapus pengeluaran ini?', () => { keu().pengLain = (keu().pengLain || []).filter(x => x.id !== id); keuDirty(); vKeuangan() }, true) }
 function editSaldo(){
   const K = keu(), x = Object.assign({ tgl: addD(today(), -1), nominal: 0 }, K.saldo || {});
   formModal('Saldo awal', x, [['tgl', 'Per tanggal (saldo di awal hari ini)', 'date'], ['nominal', 'Saldo kas + rekening saat itu', 'money']], o => {
@@ -2529,50 +2553,69 @@ const bkey = n => String(n || '').trim().toLowerCase();
 const bahanNama = n => D.bahan.filter(b => bkey(b.nama) === bkey(n));
 const tempatOf = n => (bahanNama(n).find(b => b.tempat) || {}).tempat || '';
 function setTempat(n, v){ bahanNama(n).forEach(b => b.tempat = v); dirty(); vBelanja() }
+let BLT = 'semua', BLQ = '', BLF = true;   // tab tempat, cari, filter habis/menipis
+function bljInfo(){                          // stok semua outlet digabung per nama bahan
+  const G = {};
+  (BLS || []).forEach(o => o.bahan.forEach(b => {
+    const k = bkey(b.nama), g = G[k] = G[k] || { nama: b.nama, satuan: b.satuan, out: [], saran: 0, perlu: false, habis: false };
+    g.out.push({ o: o.nama, q: b.q, min: b.min, status: b.status });
+    if (b.status === 'Habis' || b.status === 'Menipis'){ g.perlu = true; g.saran += Math.max(0, (b.min || 0) * 2 - Math.max(0, b.q || 0)) }
+    if (b.status === 'Habis') g.habis = true;
+    if (!g.satuan) g.satuan = b.satuan;
+  }));
+  // katalog = semua bahan master (walau belum ada data stok)
+  D.bahan.forEach(b => { const k = bkey(b.nama); if (!G[k]) G[k] = { nama: b.nama, satuan: b.satuan || '', out: [], saran: 0, perlu: false } });
+  return G;
+}
+const hargaKat = n => +((bahanNama(n).find(b => +b.hargaBeli) || {}).hargaBeli || 0);
+const bljVal = k => { const r = bljDraft().r[k] || {}; return { qty: +r.qty || 0, harga: r.harga !== undefined ? +r.harga : hargaKat(r.nama) } };
 function vBelanja(){
   const m = $('#main'), Dr = bljDraft();
   const pin = encodeURIComponent(D.pinAuth || D.set.ownerPin || '');
   const draw = st => {
     if (VIEW !== 'belanja') return;
-    if (!BLS) return m.innerHTML = `<div class="bar"><h2>Belanja</h2></div>` + empty('cart', st === 'off' ? 'Butuh internet untuk mengambil stok semua outlet' : st === 'err' ? 'Gagal memuat (login Owner lagi bila PIN berubah)' : 'Memuat stok semua outlet…');
-    // gabungkan per nama bahan dari semua outlet
-    const G = {};
-    BLS.forEach(o => o.bahan.forEach(b => {
-      const k = bkey(b.nama), g = G[k] = G[k] || { nama: b.nama, satuan: b.satuan, out: [], saran: 0, perlu: false };
-      g.out.push({ o: o.nama, q: b.q, min: b.min, status: b.status });
-      if (b.status === 'Habis' || b.status === 'Menipis'){ g.perlu = true; g.saran += Math.max(0, (b.min || 0) * 2 - Math.max(0, b.q || 0)) }
-      if (!g.satuan) g.satuan = b.satuan;
-    }));
-    Object.keys(Dr.r).forEach(k => { if (!G[k] && (+Dr.r[k].qty)) G[k] = { nama: Dr.r[k].nama, satuan: Dr.r[k].satuan || '', out: [], saran: 0, perlu: false, extra: 1 } });
-    const L = Object.keys(G).map(k => G[k]).filter(g => BLSemua || g.perlu || g.extra || +((Dr.r[bkey(g.nama)] || {}).qty));
-    const grp = {}; L.forEach(g => { const t = tempatOf(g.nama) || 'Belum diatur'; (grp[t] = grp[t] || []).push(g) });
+    if (!BLS && st !== 'off' && st !== 'err') return m.innerHTML = `<div class="bar"><h2>Belanja</h2></div>` + empty('cart', 'Memuat stok semua outlet…');
+    const G = bljInfo(), all = Object.keys(G).map(k => G[k]).sort((a, b) => (b.habis - a.habis) || (b.perlu - a.perlu) || a.nama.localeCompare(b.nama));
+    const perlu = all.filter(g => g.perlu), belumMasuk = perlu.filter(g => !Dr.r[bkey(g.nama)]);
+    const kat = all.filter(g => (BLT === 'semua' || (tempatOf(g.nama) || 'Belum diatur') === BLT) && (!BLF || g.perlu || BLQ) && (!BLQ || bkey(g.nama).includes(bkey(BLQ))));
+    const daftar = Object.keys(Dr.r).map(k => Object.assign({ k }, Dr.r[k]));
+    const grp = {}; daftar.forEach(x => { const t = tempatOf(x.nama) || 'Belum diatur'; (grp[t] = grp[t] || []).push(x) });
     const urut = TEMPAT.concat(['Belum diatur']).filter(t => grp[t]);
-    const val = g => { const r = Dr.r[bkey(g.nama)] || {}, hb = (bahanNama(g.nama).find(b => +b.hargaBeli) || {}).hargaBeli || 0; return { qty: +r.qty || 0, harga: r.harga !== undefined ? +r.harga : +hb } };
-    const subT = list => list.reduce((a, g) => { const v = val(g); return a + v.qty * v.harga }, 0);
-    const total = subT(L), nIsi = L.filter(g => val(g).qty > 0).length;
-    const perlu = Object.keys(G).filter(k => G[k].perlu).length;
-    m.innerHTML = `<div class="bar"><h2>Belanja</h2><span class="chip ${perlu ? 'bad' : 'muted'}">${perlu} bahan habis/menipis</span><div class="sp"></div>
-        <label class="row" style="gap:6px;font-size:13px">Tanggal belanja <input type="date" class="inp sm" style="width:auto" value="${Dr.tgl}" onchange="bljDraft().tgl=this.value;save()"></label>
+    const subT = L => L.reduce((a, x) => { const v = bljVal(x.k); return a + v.qty * v.harga }, 0), total = subT(daftar), nIsi = daftar.filter(x => bljVal(x.k).qty > 0).length;
+    const tabs = ['semua'].concat(TEMPAT, ['Belum diatur']);
+    const q = x => x.replace(/'/g, "\\'");
+    m.innerHTML = `<div class="bar"><h2>Belanja</h2>${BLS ? `<span class="chip ${perlu.length ? 'bad' : 'muted'}">${perlu.length} habis/menipis</span>` : '<span class="badge bad">Stok outlet belum termuat</span>'}<div class="sp"></div>
+        <label class="row" style="gap:6px;font-size:13px">Tanggal <input type="date" class="inp sm" style="width:auto" value="${Dr.tgl}" onchange="bljDraft().tgl=this.value;save()"></label>
         <button class="icon-btn" onclick="BLS=null;vBelanja()">${ic('refresh')}</button></div>
-      <div class="muted" style="margin:-6px 0 10px;font-size:13px">Dari stok terakhir yang diinput karyawan saat closing di semua outlet. Isi <b>qty</b> &amp; <b>harga</b>, lalu <b>Simpan belanja</b>. Tempat beli bisa diubah di sini atau di menu <a class="link" onclick="go('bahan')">Bahan</a>.</div>
-      <label class="tog" style="margin-bottom:12px"><input type="checkbox" ${BLSemua ? 'checked' : ''} onchange="BLSemua=this.checked;vBelanja()"><span></span>Tampilkan juga bahan yang stoknya aman</label>
-      ${urut.length ? urut.map(t => `<div class="card tw" style="margin-bottom:14px">
-        <div class="pad row" style="padding:12px 14px 4px"><b style="font-size:16px">${t === 'Belum diatur' ? '❔' : '🛒'} ${esc(t)}</b><span class="badge">${grp[t].length} bahan</span><div class="sp"></div><b>${rp(subT(grp[t]))}</b></div>
-        <table class="tbl blj"><thead><tr><th>Bahan</th><th>Stok di outlet</th><th class="r">Saran</th><th class="r">Qty beli</th><th class="r">Harga / satuan</th><th class="r">Subtotal</th><th>Tempat</th></tr></thead><tbody>
-        ${grp[t].map(g => { const v = val(g), k = bkey(g.nama).replace(/'/g, "\\'"); return `<tr>
-          <td><b>${esc(g.nama)}</b><div class="muted" style="font-size:12px">${esc(g.satuan || '–')}</div></td>
-          <td style="min-width:150px">${g.out.map(x => `<div style="font-size:12px"><span class="badge ${x.status === 'Habis' ? 'bad' : x.status === 'Menipis' ? 'warn' : ''}">${esc(x.status)}</span> ${esc(x.o)}: ${x.q === null ? '–' : fq(x.q)}${x.min ? ' / min ' + fq(x.min) : ''}</div>`).join('') || '<span class="muted" style="font-size:12px">tambahan</span>'}</td>
-          <td class="r muted">${g.saran ? fq(g.saran) : '–'}</td>
-          <td class="r"><input class="inp sm" style="width:80px;text-align:right" inputmode="decimal" value="${v.qty || ''}" placeholder="0" onchange="bljSet('${k}','qty',this.value,'${esc(g.nama).replace(/'/g, "\\'")}','${esc(g.satuan || '')}')"></td>
-          <td class="r"><input class="inp sm money" style="width:110px" inputmode="numeric" value="${v.harga ? fm(v.harga) : ''}" placeholder="0" oninput="fmtMoney(this)" onchange="bljSet('${k}','harga',this.value,'${esc(g.nama).replace(/'/g, "\\'")}','${esc(g.satuan || '')}')"></td>
-          <td class="r nowrap"><b>${v.qty && v.harga ? rp(v.qty * v.harga) : '–'}</b></td>
-          <td><select class="inp sm" style="width:auto" onchange="setTempat('${esc(g.nama).replace(/'/g, "\\'")}',this.value)"><option value="">Belum diatur</option>${TEMPAT.map(x => `<option ${tempatOf(g.nama) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>` }).join('')}
-        </tbody></table></div>`).join('') : empty('check', 'Tidak ada bahan yang habis / menipis 👍')}
-      <div class="row" style="gap:8px;margin-bottom:10px"><select id="bljAdd" class="inp sm" style="width:auto"><option value="">+ Tambah bahan lain…</option>${[...new Set(D.bahan.map(b => b.nama))].sort().map(n => `<option>${esc(n)}</option>`).join('')}</select>
-        <button class="btn sm" onclick="const v=$('#bljAdd').value;if(v){const b=bahanNama(v)[0]||{};bljDraft().r[bkey(v)]=Object.assign({qty:1},bljDraft().r[bkey(v)]||{},{nama:v,satuan:b.satuan||''});save();vBelanja()}">Tambah</button></div>
-      <div class="card pad row bljfoot"><div><div class="muted" style="font-size:12px">Total belanja · ${nIsi} bahan</div><b style="font-size:22px">${rp(total)}</b></div><div class="sp"></div>
-        <button class="btn" onclick="bljDraft().r={};save();vBelanja()">Kosongkan</button><button class="btn pri lg" ${nIsi ? '' : 'disabled'} onclick="simpanBelanja()">${ic('check', 18)} Simpan belanja</button></div>
+      ${belumMasuk.length ? `<div class="card pad row talert warn" style="margin-bottom:12px"><span style="font-size:20px">⚠️</span><div><b>${belumMasuk.length} bahan habis/menipis belum masuk daftar</b><div style="font-size:12px">${belumMasuk.slice(0, 6).map(g => esc(g.nama)).join(', ')}${belumMasuk.length > 6 ? ', …' : ''}</div></div><div class="sp"></div>
+        <button class="btn sm pri" onclick="bljMasukSemua()">${ic('plus', 16)} Masukkan semua</button></div>` : ''}
+      <div class="bljwrap">
+        <div class="bljkat">
+          <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><div class="srch grow" style="min-width:160px">${ic('search', 18)}<input id="bljQ" placeholder="Cari bahan…" value="${esc(BLQ)}" oninput="BLQ=this.value;vBelanja.fokus=1;clearTimeout(vBelanja.t);vBelanja.t=setTimeout(vBelanja,250)"></div>
+            <label class="tog" style="margin:0"><input type="checkbox" ${BLF ? 'checked' : ''} onchange="BLF=this.checked;vBelanja()"><span></span>Hanya habis/menipis</label></div>
+          <div class="chips" style="margin-bottom:10px">${tabs.map(t => `<button class="chip ${BLT === t ? 'on' : ''}" onclick="BLT='${q(t)}';vBelanja()">${t === 'semua' ? 'Semua' : esc(t)}</button>`).join('')}</div>
+          <div class="bgrid">${kat.map(g => { const k = bkey(g.nama), ada = Dr.r[k], h = hargaKat(g.nama); return `<button class="bcard ${ada ? 'on' : ''} ${g.habis ? 'habis' : g.perlu ? 'tipis' : ''}" onclick="bljTambah('${q(g.nama)}')">
+              <b>${esc(g.nama)}</b>${g.perlu ? `<span class="badge ${g.habis ? 'bad' : 'warn'}">${g.habis ? 'Habis' : 'Menipis'}</span>` : ''}
+              <span class="muted" style="font-size:12px">${h ? rp(h) + ' / ' + esc(g.satuan || 'satuan') : 'harga belum ada'}</span>
+              ${ada ? `<span class="bq">✓ ${fq(bljVal(k).qty)}</span>` : ''}</button>` }).join('') || `<div class="muted">${BLF && !BLQ ? 'Tidak ada bahan habis/menipis 👍 — matikan filter untuk pilih bahan lain.' : 'Tidak ada bahan.'}</div>`}</div>
+        </div>
+        <div class="bljlist card">
+          <div class="pad row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b style="font-size:16px">Daftar belanja</b><span class="badge">${daftar.length}</span><div class="sp"></div>${daftar.length ? `<button class="btn sm" onclick="bljDraft().r={};save();vBelanja()">Kosongkan</button>` : ''}</div>
+          ${urut.length ? urut.map(t => `<div class="bgrp"><div class="row"><b>${t === 'Belum diatur' ? '❔' : '🛒'} ${esc(t)}</b><div class="sp"></div><b>${rp(subT(grp[t]))}</b></div>
+            ${grp[t].map(x => { const v = bljVal(x.k), g = G[x.k] || {}; return `<div class="bitem">
+              <div class="grow"><b>${esc(x.nama)}</b><div class="muted" style="font-size:12px">${(g.out || []).filter(o => o.status === 'Habis' || o.status === 'Menipis').map(o => `${esc(o.o)} ${o.q === null ? '' : fq(o.q)}`).join(' · ') || esc(x.satuan || '')}</div></div>
+              <div class="qbox"><button onclick="bljQty('${q(x.k)}',-1)">−</button><input inputmode="decimal" value="${v.qty || ''}" onchange="bljSet('${q(x.k)}','qty',this.value)"><button onclick="bljQty('${q(x.k)}',1)">+</button></div>
+              <div class="r" style="min-width:92px"><input class="inp sm money" style="width:92px" inputmode="numeric" value="${v.harga ? fm(v.harga) : ''}" placeholder="harga" oninput="fmtMoney(this)" onchange="bljSet('${q(x.k)}','harga',this.value)">
+                <div style="font-size:12px;font-weight:700;margin-top:2px">${v.qty && v.harga ? rp(v.qty * v.harga) : '–'}</div></div>
+              <button class="icon-btn" onclick="delete bljDraft().r['${q(x.k)}'];save();vBelanja()">${ic('x', 16)}</button></div>` }).join('')}</div>`).join('')
+            : `<div class="pad muted" style="font-size:14px">Ketuk bahan di katalog untuk memasukkan ke daftar belanja.</div>`}
+          <div class="pad bljfoot2"><div class="row"><span class="muted">Total · ${nIsi} bahan</span><div class="sp"></div><b style="font-size:20px">${rp(total)}</b></div>
+            <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" ${daftar.length || perlu.length ? '' : 'disabled'} onclick="bljWA()" style="color:#1f9d6a">${ic('up', 18)} Kirim ke WA</button>
+              <button class="btn pri grow" ${nIsi ? '' : 'disabled'} onclick="simpanBelanja()">${ic('check', 18)} Simpan belanja</button></div></div>
+        </div>
+      </div>
       <h3 class="ct" style="margin-top:20px">Riwayat belanja (30 hari)</h3><div id="bljHist"></div>`;
+    if (vBelanja.fokus){ vBelanja.fokus = 0; const i = $('#bljQ'); if (i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
     riwayatBelanja(pin);
   };
   if (BLS) return draw();
@@ -2580,21 +2623,48 @@ function vBelanja(){
   draw('load');
   getApi(`action=belanja&pin=${pin}`, 30000).then(j => { if (j.ok) BLS = j.outlets || []; draw(j.ok ? '' : 'err') }).catch(() => draw('off'));
 }
-function bljSet(k, f, v, nama, satuan){
-  const r = bljDraft().r[k] = Object.assign({ nama, satuan }, bljDraft().r[k] || {});
+function bljTambah(nama){
+  const k = bkey(nama), Dr = bljDraft();
+  if (Dr.r[k]){ delete Dr.r[k] }                       // ketuk lagi = keluarkan dari daftar
+  else { const g = bljInfo()[k] || {}, b = bahanNama(nama)[0] || {}; Dr.r[k] = { nama, satuan: b.satuan || g.satuan || '', qty: g.saran || 1 } }
+  save(); vBelanja();
+}
+function bljMasukSemua(){
+  const G = bljInfo(), Dr = bljDraft();
+  Object.keys(G).forEach(k => { const g = G[k]; if (g.perlu && !Dr.r[k]) Dr.r[k] = { nama: g.nama, satuan: g.satuan || '', qty: g.saran || 1 } });
+  save(); vBelanja();
+}
+function bljQty(k, d){ const r = bljDraft().r[k]; if (!r) return; r.qty = Math.max(0, (+r.qty || 0) + d); save(); vBelanja() }
+function bljSet(k, f, v){
+  const r = bljDraft().r[k]; if (!r) return;
   r[f] = f === 'harga' ? num(v) : (+String(v).replace(',', '.') || 0); save(); vBelanja();
+}
+function bljWA(){
+  const Dr = bljDraft(), G = bljInfo(), daftar = Object.keys(Dr.r).map(k => Object.assign({ k }, Dr.r[k]));
+  const L = [`*DAFTAR BELANJA*`, `📅 ${fTgl(Dr.tgl)}`, ''];
+  const grp = {}; daftar.forEach(x => { const t = tempatOf(x.nama) || 'Lainnya'; (grp[t] = grp[t] || []).push(x) });
+  let tot = 0;
+  TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]).forEach(t => {
+    const sub = grp[t].reduce((a, x) => { const v = bljVal(x.k); return a + v.qty * v.harga }, 0); tot += sub;
+    L.push(`🛒 *${t}*${sub ? ' — ' + rp(sub) : ''}`);
+    grp[t].forEach(x => { const v = bljVal(x.k); L.push(`▫️ ${x.nama}: ${fq(v.qty)} ${x.satuan || ''}${v.harga ? ` × ${rp(v.harga)} = ${rp(v.qty * v.harga)}` : ''}`) });
+    L.push('');
+  });
+  if (daftar.length) L.push(`💰 *Total: ${rp(tot)}*`, '');
+  const sisa = Object.keys(G).filter(k => G[k].perlu && !Dr.r[k]);
+  if (sisa.length){ L.push('⚠️ *Habis/menipis (belum di daftar):*'); sisa.forEach(k => L.push(`▫️ ${G[k].nama} — ${G[k].out.filter(o => o.status === 'Habis' || o.status === 'Menipis').map(o => `${o.o}: ${o.q === null ? '-' : fq(o.q)}`).join(', ')}`)) }
+  window.open('https://wa.me/?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 function simpanBelanja(){
   const Dr = bljDraft(), items = [];
-  Object.keys(Dr.r).forEach(k => { const r = Dr.r[k]; if (!(+r.qty)) return;
-    const harga = r.harga !== undefined ? +r.harga : +((bahanNama(r.nama).find(b => +b.hargaBeli) || {}).hargaBeli || 0);
+  Object.keys(Dr.r).forEach(k => { const r = Dr.r[k], v = bljVal(k); if (!v.qty) return;
     const untuk = (BLS || []).filter(o => o.bahan.some(b => bkey(b.nama) === k && (b.status === 'Habis' || b.status === 'Menipis'))).map(o => o.nama).join(', ');
-    items.push({ nama: r.nama, satuan: r.satuan || (bahanNama(r.nama)[0] || {}).satuan || '', qty: +r.qty, harga, tempat: tempatOf(r.nama), untuk }) });
+    items.push({ nama: r.nama, satuan: r.satuan || (bahanNama(r.nama)[0] || {}).satuan || '', qty: v.qty, harga: v.harga, tempat: tempatOf(r.nama), untuk }) });
   if (!items.length) return;
   const tot = items.reduce((a, i) => a + i.qty * i.harga, 0);
   confirmBox(`Simpan belanja ${fTgl(Dr.tgl)}?<br><b>${items.length} bahan · ${rp(tot)}</b>`, () => {
     enqueue('belanja', { id: uid(), tanggal: Dr.tgl, items, oleh: S.nama, pin: D.pinAuth || D.set.ownerPin });
-    items.forEach(i => { if (i.harga) bahanNama(i.nama).forEach(b => b.hargaBeli = i.harga) });   // harga terakhir jadi isian berikutnya
+    items.forEach(i => { if (i.harga) bahanNama(i.nama).forEach(b => b.hargaBeli = i.harga) });   // harga terakhir jadi harga katalog
     D.belanjaDraft = { tgl: today(), r: {} }; dirty(); flush(); Object.keys(BLH).forEach(k => delete BLH[k]);
     toast('Belanja tersimpan'); vBelanja();
   });
