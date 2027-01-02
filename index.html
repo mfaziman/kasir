@@ -162,12 +162,13 @@ main.kasir{padding:0;overflow:hidden}
 .tog input:checked+span:after{left:21px}
 
 /* ---------- struk ---------- */
-.rc{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#fafbfc;border:1px dashed #d5d9e0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.rc{font-family:Arial,Roboto,"Helvetica Neue",sans-serif;font-size:13px;background:#fafbfc;border:1px dashed #d5d9e0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px}
 .rc hr{border:0;border-top:1px dashed #c9ced8;margin:6px 0}
 .rc-h{text-align:center;margin-bottom:6px}
+.seg.tipe{margin-bottom:8px}.seg.tipe button.on{font-weight:700}
 .rc-m,.rc-i,.rc-t{display:flex;justify-content:space-between;gap:10px}
 .rc-i small{color:var(--muted);display:block}
-.rc-t b{font-size:16px}
+.rc-t b{font-size:15px}
 .rc-f{text-align:center;margin-top:8px;color:var(--muted)}
 #struk{display:none}
 
@@ -348,8 +349,8 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '51';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '37';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '56';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '38';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -913,6 +914,7 @@ function simpanPesanan(){
   if (!CART.length) return;
   const h = curHold(), unsent = CART.some(c => c.qty > (c.sent || 0));
   openModal(`<div class="mh"><h3>Simpan Pesanan</h3>${xbtn()}</div>
+    <div class="seg tipe" id="hTipe">${TIPE_L.map(x => `<button class="${TIPE === x ? 'on' : ''}" onclick="TIPE='${x}';document.querySelectorAll('#hTipe button').forEach(b=>b.classList.toggle('on',b.textContent.includes('${x}')))">${x === 'Take away' ? '🥡' : '🍽'} ${x}</button>`).join('')}</div>
     <label class="fl">Nama / Meja</label>
     <input id="hNama" class="inp" value="${esc(h ? h.nama : 'Pesanan ' + (holdsOutlet().length + 1))}" maxlength="40" onfocus="this.select()" onkeydown="if(event.key==='Enter')doSimpan()">
     <div class="row" style="margin-top:14px"><b>Isi pesanan</b><span class="badge pri">${CART.reduce((a, c) => a + c.qty, 0)} item</span><div class="sp"></div><b>${rp(cartTot())}</b></div>
@@ -934,18 +936,18 @@ function doSimpan(){
   if (!h){ h = { id: uid(), outletId: S.outletId }; D.hold.push(h) }
   else logBatal(h, 'Item dikurangi', kurangItem(h.items, CART), 'disimpan ulang dengan item lebih sedikit');
   if (dapur){
-    const tk = unsentT({ no: nama, ket: nama, waktu: new Date().toISOString(), kasir: S.nama, shift: curShift() || '', items: CART });
+    const tk = unsentT({ no: nama, ket: nama, tipe: TIPE, waktu: new Date().toISOString(), kasir: S.nama, shift: curShift() || '', items: CART });
     printStruk(tk, 'dapur');
     CART.forEach(c => c.sent = c.qty);
   }
-  Object.assign(h, { nama, waktu: h.waktu || new Date().toISOString(), kasir: S.nama, items: CART.map(c => Object.assign({}, c)), total: cartTot() });
-  save(); CART = []; CASH = 0; HOLD_ID = null; closeModal(); go('kasir'); toast(`Pesanan "${nama}" disimpan`);
+  Object.assign(h, { nama, tipe: TIPE, waktu: h.waktu || new Date().toISOString(), kasir: S.nama, items: CART.map(c => Object.assign({}, c)), total: cartTot() });
+  save(); CART = []; CASH = 0; HOLD_ID = null; TIPE = 'Dine in'; closeModal(); go('kasir'); toast(`Pesanan "${nama}" disimpan`);
 }
 const holdItems = h => h.items.map(i => `<div class="hi"><b>${i.qty}×</b><div><div>${esc(i.nama)}</div>
     ${extra(i) ? `<small>${esc(extra(i))}</small>` : ''}${i.catatan ? `<small>“${esc(i.catatan)}”</small>` : ''}</div>
     <span class="muted" style="font-size:13px;white-space:nowrap">${rp(i.harga * i.qty)}</span></div>`).join('');
 const holdCard = h => `<div class="card pad hcard">
-    <div class="row"><b style="font-size:17px">${esc(h.nama)}</b><span class="muted" style="font-size:13px">${fT(h.waktu)} · ${esc(h.kasir)}</span><div class="sp"></div><b style="font-size:17px">${rp(h.total)}</b></div>
+    <div class="row"><b style="font-size:17px">${esc(h.nama)}</b>${tipeBadge(h.tipe)}<span class="muted" style="font-size:13px">${fT(h.waktu)} · ${esc(h.kasir)}</span><div class="sp"></div><b style="font-size:17px">${rp(h.total)}</b></div>
     <div class="hitems">${holdItems(h)}</div>
     <div class="row"><button class="btn" onclick="hapusPesanan('${h.id}')" title="Batalkan pesanan">${ic('trash', 18)}</button><div class="sp"></div>
       <button class="btn" onclick="bukaPesanan('${h.id}',1)">${ic('plus', 18)} Tambah Menu</button>
@@ -969,7 +971,7 @@ function bukaPesanan(id, tambah){
   if (cur && cur.id === id){ closeModal(); go('kasir'); return ok() }
   if (CART.length && !cur) return toast('Simpan atau kosongkan keranjang dulu', 'warn');
   if (cur && CART.length) Object.assign(cur, { items: CART.map(c => Object.assign({}, c)), total: cartTot() });
-  CART = h.items.map(c => Object.assign({}, c)); CASH = 0; HOLD_ID = id; save();
+  CART = h.items.map(c => Object.assign({}, c)); CASH = 0; HOLD_ID = id; TIPE = h.tipe || 'Dine in'; save();
   closeModal(); VIEW === 'kasir' ? renderCart() : go('kasir'); ok();
 }
 // ---- audit: pesanan tersimpan yang dihapus / dikurangi tanpa dibayar dicatat ke Sheets (Owner bisa lihat)
@@ -1044,12 +1046,15 @@ function quickCash(t){
   const s = new Set([t]); [5e3, 1e4, 2e4, 5e4, 1e5].forEach(u => s.add(Math.ceil(t / u) * u));
   return [...s].sort((a, b) => a - b).slice(0, 4);
 }
+const TIPE_L = ['Dine in', 'Take away'];
+let TIPE = 'Dine in';
+const tipeBadge = x => x ? `<span class="badge ${x === 'Take away' ? 'warn' : ''}">${x === 'Take away' ? '🥡' : '🍽'} ${esc(x)}</span>` : '';
 function renderCart(){
   const el = $('#cart'); if (!el) return;
   const tot = cartTot(), n = CART.reduce((a, c) => a + c.qty, 0);
   const H = curHold(), nh = holdsOutlet().length;
   el.innerHTML = `<div class="ch"><b>Pesanan</b><span class="badge pri">${n}</span>${H ? `<span class="badge warn">${esc(H.nama)}</span>` : ''}<div class="sp"></div>
-    ${CART.length ? `<button class="link bad" onclick="CART=[];CASH=0;HOLD_ID=null;renderCart()">${H ? 'Tutup' : 'Kosongkan'}</button>` : ''}
+    ${CART.length ? `<button class="link bad" onclick="CART=[];CASH=0;HOLD_ID=null;TIPE='Dine in';renderCart()">${H ? 'Tutup' : 'Kosongkan'}</button>` : ''}
     <button class="chip ${nh ? 'warn' : 'muted'}" onclick="listPesanan()" title="Pesanan tersimpan">${ic('save', 16)} ${nh}</button></div>
   <div class="clist">${CART.length ? CART.map((c, i) => `<div class="ci">
       <div class="cinfo" onclick="editNote(${i})"><div class="cn">${esc(c.nama)}</div>
@@ -1059,6 +1064,7 @@ function renderCart(){
       <button class="icon-btn" onclick="CART.splice(${i},1);renderCart()">${ic('trash', 18)}</button>
     </div>`).join('') : `<div class="cempty">${ic('cart', 38)}<span>Keranjang kosong</span></div>`}</div>
   <div class="cfoot">
+    <div class="seg tipe">${TIPE_L.map(x => `<button class="${TIPE === x ? 'on' : ''}" onclick="TIPE='${x}';const h=curHold();if(h){h.tipe=TIPE;save()}renderCart()">${x === 'Take away' ? '🥡' : '🍽'} ${x}</button>`).join('')}</div>
     <div class="tot"><span>Total</span><b>${rp(tot)}</b></div>
     <div class="seg">${['Tunai', 'QRIS', 'Transfer'].map(x => `<button class="${PAY === x ? 'on' : ''}" onclick="PAY='${x}';renderCart()">${x}</button>`).join('')}</div>
     ${PAY === 'Tunai' ? `<div class="cash">
@@ -1097,12 +1103,12 @@ function bayar(){
     id: uid(), no: nomor(o, ses), outletId: o.id, outlet: o.nama, outletNo: o.no, kasir: S.nama,
     waktu: new Date().toISOString(), items: CART.map(c => Object.assign({}, c)),
     total: tot, totalHpp: CART.reduce((a, c) => a + c.hpp * c.qty, 0),
-    metode: PAY, diterima: cash, kembali: cash - tot, shift: ses.shift, sid: ses.sid, ket: (curHold() || {}).nama || ''
+    metode: PAY, diterima: cash, kembali: cash - tot, shift: ses.shift, sid: ses.sid, ket: (curHold() || {}).nama || '', tipe: TIPE
   };
   if (HOLD_ID){ const h = curHold(); if (h) logBatal(h, 'Item dikurangi', kurangItem(h.items, t.items), 'dibayar dengan item lebih sedikit dari yang disimpan');
     D.hold = D.hold.filter(h => h.id !== HOLD_ID); HOLD_ID = null }
   D.trx.push(t); enqueue('trx', t); prune(); save();
-  CART = []; CASH = 0; renderCart(); struk(t); autoPrint(t);
+  CART = []; CASH = 0; TIPE = 'Dine in'; renderCart(); struk(t); autoPrint(t);
   if (t.items.some(i => i.sent)) catatCetak(t, 'dapur');
   flush();
 }
@@ -1143,7 +1149,7 @@ function vRiwayat(force){
       ${list.map((t, i) => `<tr style="cursor:pointer" onclick="struk(RLIST[${i}],1)">
         <td><b>${esc(t.no)}</b></td><td>${fT(t.waktu)}</td><td>${+t.shift || 1}</td>
         <td class="muted">${esc(t.items.map(i => i.qty + '× ' + i.nama).join(', '))}</td>
-        <td>${esc(t.kasir)}</td><td><span class="badge">${esc(t.metode)}</span></td><td class="nowrap">${cetakBadge(t)}</td>
+        <td>${esc(t.kasir)}</td><td><span class="badge">${esc(t.metode)}</span> ${tipeBadge(t.tipe)}</td><td class="nowrap">${cetakBadge(t)}</td>
         <td class="r"><b>${rp(t.total)}</b></td></tr>`).join('')}
     </tbody></table></div>` : empty('clock', 'Tidak ada transaksi')) + batalSection(date, date, o.nama);
     $('#rsrc').innerHTML = cl
@@ -1159,21 +1165,28 @@ function vRiwayat(force){
 const fdtFull = d => { d = new Date(d); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + fT(d) };
 const extra = i => [i.varian, ...(i.topping || []).map(x => '+' + x), ...(i.request || [])].filter(Boolean).join(', ');
 const lns = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+// kepala & kaki struk: per outlet (judul, alamat, footer) — bila kosong pakai pengaturan umum
+function kepala(t, st = D.set){
+  const o = (typeof outletTrx === 'function' && outletTrx(t)) || {}, j = String(o.judul || '').trim();
+  return { judul: j || st.nama || 'Kasir', sub: j || st.showOutlet === false ? '' : (o.nama || t.outlet || ''),
+    alamat: lns(o.alamat).length ? lns(o.alamat) : lns(st.header), footer: lns(o.footer).length ? lns(o.footer) : lns(st.footer) };
+}
 function strukHtml(t, st = D.set){
+  const h = kepala(t, st);
   return `<div class="rc">
-    <div class="rc-h"><b style="font-size:15px">${esc(st.nama)}</b>${st.showOutlet !== false ? `<div>${esc(t.outlet || (curOutlet() || {}).nama || '')}</div>` : ''}
-      ${lns(st.header).length ? `<div class="rc-x">${esc(lns(st.header).join('\n'))}</div>` : ''}</div>
+    <div class="rc-h"><b style="font-size:15px">${esc(h.judul)}</b>${h.sub ? `<div>${esc(h.sub)}</div>` : ''}
+      ${h.alamat.length ? `<div class="rc-x">${esc(h.alamat.join('\n'))}</div>` : ''}</div>
     <div class="rc-m"><span>${esc(t.no)}</span><span>${fdtFull(t.waktu)}</span></div>
     <div class="rc-m"><span>${esc(t.kasir)}</span><span>Shift ${+t.shift || 1}</span></div>
-    ${t.ket ? `<div class="rc-m"><span>Pesanan</span><b>${esc(t.ket)}</b></div>` : ''}<hr>
+    ${t.ket ? `<div class="rc-m"><span>Pesanan</span><b>${esc(t.ket)}</b></div>` : ''}${t.tipe ? `<div style="text-align:center;font-weight:700;margin-top:4px">${esc(t.tipe.toUpperCase())}</div>` : ''}<hr>
     ${t.items.map(i => `<div class="rc-i"><div>${i.qty}× ${esc(i.nama)}${extra(i) || i.catatan ? `<small>${esc([extra(i), i.catatan ? '"' + i.catatan + '"' : ''].filter(Boolean).join(' · '))}</small>` : ''}</div><span>${rp(i.harga * i.qty)}</span></div>`).join('')}
     <hr><div class="rc-t"><span>Total</span><b>${rp(t.total)}</b></div>
     <div class="rc-m"><span>${esc(t.metode)}</span><span>${rp(t.diterima != null ? t.diterima : t.total)}</span></div>
     ${t.metode === 'Tunai' && t.kembali != null ? `<div class="rc-m"><span>Kembali</span><span>${rp(t.kembali)}</span></div>` : ''}
-    ${lns(st.footer).length ? `<div class="rc-f rc-x">${esc(lns(st.footer).join('\n'))}</div>` : ''}</div>`;
+    ${h.footer.length ? `<div class="rc-f rc-x">${esc(h.footer.join('\n'))}</div>` : ''}</div>`;
 }
 function dapurHtml(t){
-  return `<div class="rc"><div class="rc-h"><b>DAPUR</b><div style="font-size:22px;font-weight:800">${esc(t.no)}</div><div>${fT(t.waktu)} · Shift ${+t.shift || 1} · ${esc(t.kasir)}</div></div><hr>
+  return `<div class="rc"><div class="rc-h"><b>DAPUR</b><div style="font-size:22px;font-weight:800">${esc(t.ket && t.ket !== t.no ? t.ket : t.no)}</div>${t.tipe ? `<div style="font-weight:800">${esc(t.tipe.toUpperCase())}</div>` : ''}<div>${fT(t.waktu)} · Shift ${+t.shift || 1} · ${esc(t.kasir)}</div></div><hr>
     ${t.items.map(i => `<div style="margin-bottom:6px"><b style="font-size:15px">${i.qty}× ${esc(i.nama)}</b>${extra(i) ? `<div>${esc(extra(i))}</div>` : ''}${i.catatan ? `<div>» ${esc(i.catatan)}</div>` : ''}</div>`).join('')}</div>`;
 }
 function struk(t, lama){
@@ -1247,12 +1260,17 @@ async function doHapus(t){
    PRINTER THERMAL BLUETOOTH (ESC/POS)
    ===================================================== */
 let PS = { feed: 3, cut: false, laci: true, laciTunai: false, mode: 'ble', width: 32, autoCust: true, sama: true, ids: {} };
-try{ Object.assign(PS, JSON.parse(localStorage.getItem(K + '_prn')) || {}) }catch(e){}
+const HP = (() => { const u = navigator.userAgent, a = u.match(/Android (\d+)/), c = u.match(/Chrome\/(\d+)/);
+  return { android: a ? +a[1] : 0, chrome: c ? +c[1] : 0, serial: !!navigator.serial, ble: !!navigator.bluetooth } })();
+const modeSaran = () => HP.serial ? 'serial' : HP.ble ? 'ble' : 'rawbt';
+try{ const sv = JSON.parse(localStorage.getItem(K + '_prn')); if (sv) Object.assign(PS, sv); else PS.mode = modeSaran() }catch(e){}
 const savePS = () => localStorage.setItem(K + '_prn', JSON.stringify(PS));
 const PRN = { cust: null, dapur: null };
 const BLE_SVC = [0x18f0, 0xff00, 0xffe0, 0xfff0, 0xae30, 0xae00, 0xfee7, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455'];
 const tgt = k => (k === 'dapur' && PS.sama) ? 'cust' : k;
-const isOn = k => PRN[k] && PRN[k].dev.gatt.connected;
+const isOn = k => PS.mode === 'serial' ? !!(SER[k] && SER[k].port.writable) : !!(PRN[k] && PRN[k].dev.gatt.connected);
+const namaPrn = k => PS.mode === 'serial' ? (SER[k] && SER[k].nama) || 'Printer Bluetooth' : (PRN[k] && PRN[k].dev.name) || 'Terhubung';
+const adaPrn = k => PS.mode === 'serial' ? PS.sIdx && PS.sIdx[k] !== undefined : !!PS.ids[k];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function attach(k, dev){
@@ -1277,6 +1295,17 @@ async function bleConnect(k){
   updPrn(); if (!$('#modal').classList.contains('hide')) printerModal();
 }
 async function tryReconnect(){
+  if (PS.mode === 'serial' && serOk()){                       // sambung otomatis ke printer yang pernah dipilih
+    try{
+      const ps = await navigator.serial.getPorts();
+      for (const k of ['cust', 'dapur']){
+        if (k === 'dapur' && PS.sama) continue;
+        const port = PS.sIdx && ps[PS.sIdx[k]];
+        if (port && !(SER[k] && SER[k].port.writable)) try{ await serBuka(k, port) }catch(e){}
+      }
+    }catch(e){}
+    return updPrn();
+  }
   if (PS.mode !== 'ble' || !navigator.bluetooth || !navigator.bluetooth.getDevices) return;
   try{
     const ds = await navigator.bluetooth.getDevices();
@@ -1288,7 +1317,47 @@ async function tryReconnect(){
   }catch(e){}
   updPrn();
 }
+/* ---- Bluetooth Classic (SPP/RFCOMM) lewat Web Serial — Chrome Android 137+, tanpa RawBT ---- */
+const SPP = '00001101-0000-1000-8000-00805f9b34fb';
+const SER = { cust: null, dapur: null };
+const serOk = () => !!navigator.serial;
+async function serBuka(k, port){
+  if (!port.writable) await Promise.race([port.open({ baudRate: 9600 }), sleep(12000).then(() => { throw new Error('Printer tidak merespons — pastikan printer menyala') })]);
+  const inf = port.getInfo ? port.getInfo() : {};
+  SER[k] = { port, nama: (SER[k] && SER[k].nama) || (PS.sNama && PS.sNama[k]) || (inf.bluetoothServiceClassId ? 'Printer Bluetooth' : 'Printer serial') };
+}
+async function serConnect(k){
+  if (!serOk()) return toast('Chrome di HP ini belum mendukung. Update Chrome (versi 137+) atau pakai mode BLE / RawBT', 'bad');
+  try{
+    const port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP] });
+    const lain = k === 'cust' ? 'dapur' : 'cust';
+    if (SER[lain] && SER[lain].port === port) SER[lain] = null;         // satu printer tidak bisa dipakai 2 slot sekaligus
+    toast('Menghubungkan…', 'warn');
+    await serBuka(k, port);
+    const ps = await navigator.serial.getPorts();
+    PS.sIdx = PS.sIdx || {}; PS.sIdx[k] = ps.indexOf(port); savePS();
+    toast('Printer terhubung — berikutnya tersambung otomatis');
+  }catch(e){ if (e.name !== 'NotFoundError') toast('Gagal: ' + (e.message || e.name) + '. Pastikan printer sudah di-pairing di Pengaturan Bluetooth HP', 'bad') }
+  updPrn(); if (!$('#modal').classList.contains('hide')) printerModal();
+}
+async function serWrite(k, bytes){
+  let s = SER[k];
+  if (!s || !s.port.writable){
+    const ps = serOk() ? await navigator.serial.getPorts() : [], i = PS.sIdx ? PS.sIdx[k] : undefined, port = s ? s.port : ps[i];
+    if (!port) throw new Error(k === 'dapur' ? 'Printer dapur belum terhubung' : 'Printer belum terhubung — buka menu Printer → Hubungkan');
+    await serBuka(k, port); s = SER[k]; updPrn();
+  }
+  const w = s.port.writable.getWriter();
+  try{ for (let i = 0; i < bytes.length; i += 256){ await w.write(bytes.slice(i, i + 256)); await sleep(5) } }
+  finally{ w.releaseLock() }
+}
+async function serLepas(k){ const s = SER[k]; SER[k] = null; if (PS.sIdx) delete PS.sIdx[k]; savePS(); try{ if (s && s.port.writable) await s.port.close() }catch(e){} updPrn(); printerModal() }
+if (serOk()) navigator.serial.addEventListener('disconnect', e => { ['cust', 'dapur'].forEach(k => { if (SER[k] && SER[k].port === e.target) SER[k] = null }); updPrn() });
+
+// penulis umum: dipakai semua fitur cetak & buka laci
 async function bleWrite(k, bytes){
+  if (PS.mode === 'serial') return serWrite(k, bytes);
+  if (!PRN[k] && navigator.bluetooth && PS.mode === 'ble'){ await bleConnect(k); if (!PRN[k]) throw new Error('Printer belum terhubung') }
   const p = PRN[k];
   if (!p) throw new Error(k === 'dapur' ? 'Printer dapur belum terhubung' : 'Printer belum terhubung');
   if (!p.dev.gatt.connected) await attach(k, p.dev);
@@ -1302,7 +1371,7 @@ async function bleWrite(k, bytes){
 function updPrn(){
   const b = $('#prnChip'); if (!b) return;
   let c = 'muted', t = 'Printer';
-  if (PS.mode === 'ble'){ const ok = isOn('cust') && (PS.sama || isOn('dapur')); c = ok ? 'ok' : (isOn('cust') || isOn('dapur')) ? 'warn' : 'bad'; t = ok ? 'Printer' : 'Printer off' }
+  if (PS.mode === 'ble' || PS.mode === 'serial'){ const ok = isOn('cust') && (PS.sama || isOn('dapur')); c = ok ? 'ok' : (isOn('cust') || isOn('dapur')) ? 'warn' : 'bad'; t = ok ? 'Printer' : 'Printer off' }
   else if (PS.mode === 'rawbt'){ c = 'ok'; t = 'RawBT' }
   b.className = 'chip ' + c; b.innerHTML = ic('print', 16) + '<span class="tx">' + t + '</span>';
 }
@@ -1312,11 +1381,63 @@ const asc = s => String(nz(s)).replace(/×/g, 'x').replace(/[“”]/g, '"').rep
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e\n]/g, '');
 const rpp = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
 function wrap(s, w){ s = asc(s); const o = []; while (s.length > w){ let i = s.lastIndexOf(' ', w); if (i <= 0) i = w; o.push(s.slice(0, i)); s = s.slice(i).replace(/^ /, '') } o.push(s); return o }
-function lr(l, r){ const w = PS.width; l = asc(l); r = asc(r); return l.length + r.length + 1 > w ? l + '\n' + r.padStart(w) : l + ' '.repeat(w - l.length - r.length) + r }
+// kiri–kanan: ditandai \x01; huruf printer → diisi spasi, huruf biasa → rata kiri & kanan sungguhan
+function lr(l, r){ return asc(l) + '\x01' + asc(r) }
+function lrPad(s){ const [l, r] = s.split('\x01'), w = PS.width; return l.length + r.length + 1 > w ? l + '\n' + r.padStart(w) : l + ' '.repeat(w - l.length - r.length) + r }
+/* ---- Struk dengan HURUF BIASA (seperti Arial): seluruh struk digambar lalu dikirim sebagai gambar ---- */
+const hurufBiasa = () => PS.font !== 'printer';
+function struk_img(){
+  const ops = [], pre = [], st = { al: 0, b: 0 }, W = PS.width >= 48 ? 576 : 384, k = W / 384, PX = Math.round((PS.width >= 48 ? 24 : 22)), FF = 'Arial, Roboto, "Helvetica Neue", sans-serif';
+  const a = {
+    raw: (...x) => { if (!ops.length) pre.push(...x); return a },
+    init: () => a.raw(0x1b, 0x40), center: () => { st.al = 1; return a }, left: () => { st.al = 0; return a },
+    bold: on => { st.b = on ? 1 : 0; return a }, size: () => a,
+    line: (s = '') => { String(s).split('\n').forEach(x => ops.push({ s: x, al: st.al, b: st.b })); return a },
+    lines: (s, ind = '') => { ops.push({ s: String(s), ind: ind.length, al: st.al, b: st.b, wrap: 1 }); return a },
+    besar: (kiri, kanan, px = 28, rata) => { ops.push({ s: kanan !== undefined && kanan !== null ? asc(kiri) + '\x01' + asc(kanan) : kiri, al: kanan != null ? 0 : rata === 'kiri' ? 0 : st.al, b: 1, px: Math.round(px * k * 0.95), wrap: 1 }); return a },
+    hr: () => { ops.push({ hr: 1 }); return a },
+    end: () => { a._feed = +PS.feed || 0; return a },
+    bytes: () => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), rows = [];
+      const fnt = o => `${o.b ? 'bold ' : ''}${o.px || PX}px ${FF}`;
+      const bungkus = (txt, max) => { const out = []; String(txt).split(/\n/).forEach(par => { let cur = ''; par.split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > max && cur){ out.push(cur); cur = w } else cur = t }); out.push(cur) }); return out };
+      for (const o of ops){
+        if (o.hr){ rows.push({ hr: 1, h: Math.round(PX * 0.7) }); continue }
+        g.font = fnt(o); const lh = Math.round((o.px || PX) * 1.3), ind = (o.ind || 0) * PX * 0.5;
+        const s = String(o.s).replace(/[^\x01\x20-\x7e\n]/g, '');
+        if (s.includes('\x01')){ const [l, r] = s.split('\x01'), rw = g.measureText(r).width;
+          if (g.measureText(l).width + rw + 10 > W){ bungkus(l, W).forEach(x => rows.push({ o, t: x, x: 0, h: lh })); rows.push({ o, t: r, al: 2, h: lh }) }
+          else rows.push({ o, t: l, r, h: lh });
+        } else (o.wrap ? bungkus(s, W - ind) : [s]).forEach(x => rows.push({ o, t: x, x: ind, al: o.al, h: lh }));
+      }
+      const H = Math.max(8, rows.reduce((t, r) => t + r.h, 0) + 4); c.width = W; c.height = H;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.textBaseline = 'middle'; let y = 0;
+      for (const r of rows){
+        if (r.hr){ g.fillRect(0, y + Math.round(r.h / 2) - 1, W, 2); y += r.h; continue }
+        g.font = fnt(r.o); const cy = y + r.h / 2;
+        if (r.r !== undefined){ g.textAlign = 'left'; g.fillText(r.t, r.x || 0, cy); g.textAlign = 'right'; g.fillText(r.r, W, cy) }
+        else if (r.al === 1){ g.textAlign = 'center'; g.fillText(r.t, W / 2, cy) }
+        else if (r.al === 2){ g.textAlign = 'right'; g.fillText(r.t, W, cy) }
+        else { g.textAlign = 'left'; g.fillText(r.t, r.x || 0, cy) }
+        y += r.h;
+      }
+      const d = g.getImageData(0, 0, W, H).data, bw = W / 8, out = pre.slice();
+      for (let y0 = 0; y0 < H; y0 += 96){                   // dikirim per potongan agar printer tidak kepenuhan
+        const h = Math.min(96, H - y0); out.push(0x1d, 0x76, 0x30, 0, bw & 255, bw >> 8, h & 255, h >> 8);
+        for (let yy = y0; yy < y0 + h; yy++) for (let xb = 0; xb < bw; xb++){ let v = 0; for (let q = 0; q < 8; q++) if (d[(yy * W + xb * 8 + q) * 4] < 150) v |= 128 >> q; out.push(v) }
+      }
+      out.push(0x1b, 0x64, a._feed || 0); if (PS.cut) out.push(0x1d, 0x56, 0x42, 0);
+      return new Uint8Array(out);
+    }
+  };
+  return a;
+}
 function esc_pos(){
+  if (hurufBiasa()){ try{ if (document.createElement('canvas').getContext('2d')) return struk_img() }catch(e){} }
   const b = [], a = {
+    besar: (kiri, kanan, px, rata) => { a.bold(1); kanan !== undefined && kanan !== null ? a.line(lr(kiri, kanan)) : a.lines(kiri); return a.bold(0) },
     raw: (...x) => { b.push(...x); return a },
-    line: (s = '') => { for (const c of asc(s) + '\n') b.push(c.charCodeAt(0)); return a },
+    line: (s = '') => { s = String(s); if (s.includes('\x01')) s = lrPad(s); for (const c of asc(s) + '\n') b.push(c.charCodeAt(0)); return a },
     lines: (s, ind = '') => { wrap(s, PS.width - ind.length).forEach(l => a.line(ind + l)); return a },
     init: () => a.raw(0x1b, 0x40), center: () => a.raw(0x1b, 0x61, 1), left: () => a.raw(0x1b, 0x61, 0),
     bold: on => a.raw(0x1b, 0x45, on ? 1 : 0), size: (w, h) => a.raw(0x1d, 0x21, ((w - 1) << 4) | (h - 1)),
@@ -1326,12 +1447,13 @@ function esc_pos(){
   return a;
 }
 function tiketCust(t, st = D.set){
-  const p = esc_pos().init().center().bold(1).size(1, 2).lines(st.nama).size(1, 1).bold(0);
-  if (st.showOutlet !== false) p.lines(t.outlet || (curOutlet() || {}).nama || '');
-  lns(st.header).forEach(l => p.lines(l));
+  const h = kepala(t, st), p = esc_pos().init().center().besar(h.judul, null, 30);
+  if (h.sub) p.lines(h.sub);
+  h.alamat.forEach(l => p.lines(l));
   p.left().hr()
     .line(lr(t.no, fdtFull(t.waktu))).line(lr(t.kasir, 'Shift ' + (+t.shift || 1)));
   if (t.ket) p.line(lr('Pesanan', t.ket));
+  if (t.tipe) p.center().bold(1).line(t.tipe.toUpperCase()).bold(0).left();
   p.hr();
   t.items.forEach(i => {
     p.bold(1).lines(i.nama).bold(0);
@@ -1339,19 +1461,20 @@ function tiketCust(t, st = D.set){
     if (i.catatan) p.lines('"' + i.catatan + '"', '  ');
     p.line(lr(`  ${i.qty} x ${rpp(i.harga)}`, rpp(i.harga * i.qty)));
   });
-  p.hr().bold(1).size(1, 2).line(lr('TOTAL', rpp(t.total))).size(1, 1).bold(0)
+  p.hr().left().besar('TOTAL', rpp(t.total), 28)
    .line(lr(t.metode, rpp(t.diterima != null ? t.diterima : t.total)));
   if (t.metode === 'Tunai' && t.kembali != null) p.line(lr('Kembali', rpp(t.kembali)));
-  p.hr().center(); lns(st.footer).forEach(l => p.lines(l));
+  p.hr().center(); h.footer.forEach(l => p.lines(l));
   return p.end().bytes();
 }
 function tiketDapur(t){
-  const p = esc_pos().init().center().bold(1).line('*** DAPUR ***').size(2, 2).lines(t.ket && t.ket !== t.no ? t.ket : t.no).size(1, 1);
+  const p = esc_pos().init().center().bold(1).line('*** DAPUR ***').bold(0).besar(t.ket && t.ket !== t.no ? t.ket : t.no, null, 32);
+  if (t.tipe) p.besar(t.tipe.toUpperCase(), null, 28);
   if (t.ket && t.ket !== t.no) p.line(t.no);
-  p.bold(0)
+  p
     .line(`${fT(t.waktu)}  Shift ${+t.shift || 1}  ${t.kasir}`).left().hr();
   t.items.forEach(i => {
-    p.bold(1).size(1, 2).lines(`${i.qty}x ${i.nama}`).size(1, 1).bold(0);
+    p.bold(1).lines(`${i.qty}x ${i.nama}`).bold(0);
     if (extra(i)) p.lines(extra(i), '   ');
     if (i.catatan) p.lines('> ' + i.catatan, '   ');
     p.line();
@@ -1381,7 +1504,7 @@ const pakaiLaci = t => PS.laci && (!PS.laciTunai || t.metode === 'Tunai');
 // setelah bayar: buka laci + cetak STRUK PELANGGAN saja. Struk dapur dicetak manual (tombol Dapur).
 async function autoPrint(t){
   const laci = pakaiLaci(t), cust = strukWajib(outletById(t.outletId) || curOutlet());
-  if ((!laci && !cust) || PS.mode === 'browser' || (PS.mode === 'ble' && !PS.ids.cust)) return;
+  if ((!laci && !cust) || PS.mode === 'browser' || ((PS.mode === 'ble' || PS.mode === 'serial') && !adaPrn('cust'))) return;
   const data = gabungB([laci ? new Uint8Array([0x1b, 0x40].concat(KICK)) : new Uint8Array(0), cust ? tiketCust(t) : new Uint8Array(0)]);
   try{
     if (PS.mode === 'rawbt') rawbt(data); else await bleWrite('cust', data);
@@ -1391,7 +1514,7 @@ async function autoPrint(t){
 }
 async function bukaLaci(){
   try{
-    if (PS.mode === 'browser') return toast('Mode Browser tidak bisa membuka laci. Pakai Bluetooth / RawBT', 'bad');
+    if (PS.mode === 'browser') return toast('Mode Browser tidak bisa membuka laci. Pakai mode Bluetooth', 'bad');
     const d = new Uint8Array([0x1b, 0x40].concat(KICK));
     if (PS.mode === 'rawbt') rawbt(d); else await bleWrite('cust', d);
     toast('Perintah buka laci dikirim');
@@ -1415,21 +1538,44 @@ const cetakBadge = t => { const c = cetakOf(t), w = strukWajib(outletTrx(t));
   return `<span class="badge ${c.struk ? 'ok' : w ? 'bad' : ''}">${c.struk ? 'Struk ✓' : w ? 'Struk ✗' : 'Struk –'}</span> <span class="badge ${c.dapur ? 'ok' : ''}">${c.dapur ? 'Dapur ✓' : 'Dapur –'}</span>` };
 function updCetakSt(){ const e = $('#cetakSt'); if (e && CUR) e.innerHTML = cetakBadge(CUR) }
 function printerModal(){
-  const st = k => isOn(k) ? `<span class="badge ok">${esc(PRN[k].dev.name || 'Terhubung')}</span>` : '<span class="badge">Belum</span>';
+  const st = k => isOn(k) ? `<span class="badge ok">${esc(namaPrn(k))}</span>` : PS.mode === 'serial' && adaPrn(k) ? '<span class="badge warn">Tersimpan · off</span>' : '<span class="badge">Belum</span>';
+  const slot = (k, lbl) => PS.mode === 'serial'
+    ? `<div class="prow"><b>${lbl}</b>${st(k)}<div class="sp"></div>${adaPrn(k) ? `<button class="icon-btn" title="Lupakan" onclick="serLepas('${k}')">${ic('x', 16)}</button>` : ''}<button class="btn" onclick="serConnect('${k}')">${adaPrn(k) ? 'Ganti' : 'Hubungkan'}</button></div>`
+    : `<div class="prow"><b>${lbl}</b>${st(k)}<div class="sp"></div><button class="btn" onclick="bleConnect('${k}')">Hubungkan</button></div>`;
   const tg = (key, label) => `<label class="tog"><input type="checkbox" ${PS[key] ? 'checked' : ''} onchange="PS.${key}=this.checked;savePS()${key === 'sama' || key === 'laci' ? ';printerModal();updPrn()' : ''}"><span></span>${label}</label>`;
+  const yes = v => v ? '<b style="color:var(--ok)">✓ bisa</b>' : '<b style="color:var(--bad)">✗ tidak</b>', saran = modeSaran();
+  const upd = HP.chrome && HP.chrome < 137 && HP.android >= 8;
   openModal(`<div class="mh"><h3>Printer</h3>${xbtn()}</div>
-    <div class="seg">${[['ble', 'Bluetooth'], ['rawbt', 'RawBT'], ['browser', 'Browser']].map(([v, l]) => `<button class="${PS.mode === v ? 'on' : ''}" onclick="PS.mode='${v}';savePS();printerModal();updPrn()">${l}</button>`).join('')}</div>
-    ${PS.mode === 'ble' ? `
-      <div class="prow"><b>Pelanggan</b>${st('cust')}<div class="sp"></div><button class="btn" onclick="bleConnect('cust')">Hubungkan</button></div>
-      ${PS.sama ? '' : `<div class="prow"><b>Dapur</b>${st('dapur')}<div class="sp"></div><button class="btn" onclick="bleConnect('dapur')">Hubungkan</button></div>`}
-      ${tg('sama', 'Dapur pakai printer yang sama')}`
-    : PS.mode === 'rawbt' ? `<div class="note">Untuk printer Bluetooth biasa (non-BLE). Install aplikasi RawBT, lalu pilih printer di RawBT.</div>`
+    <div class="card" style="padding:10px 12px;margin:0 0 10px;background:var(--bg2,#f4f6fb)">
+      <div style="font-size:13px"><b>HP ini:</b> ${HP.android ? 'Android ' + HP.android : 'Bukan Android'} · Chrome ${HP.chrome || '?'}</div>
+      <div style="font-size:13px;margin-top:2px">Bluetooth biasa (tanpa RawBT): ${yes(HP.serial)} · BLE: ${yes(HP.ble)}</div>
+      ${upd ? `<div class="note" style="margin:6px 0 0;color:var(--bad)">Chrome masih versi ${HP.chrome}. Update Chrome dulu (Android 8/9 mendapat versi 138) supaya bisa konek tanpa aplikasi tambahan.</div>
+        <a class="btn full" style="margin-top:6px;text-decoration:none" href="https://play.google.com/store/apps/details?id=com.android.chrome" target="_blank">Update Chrome di Play Store</a>` : ''}
+      ${!HP.serial && !HP.ble && !upd ? '<div class="note" style="margin:6px 0 0">Browser ini tidak bisa Bluetooth. Pakai Chrome di Android, atau mode RawBT.</div>' : ''}
+      ${HP.serial || HP.ble ? `<button class="btn pri full" style="margin-top:8px" onclick="aturOtomatis()">${ic('print', 18)} Sambungkan printer (otomatis)</button>
+        <div class="muted" style="font-size:12px;margin-top:4px">Disarankan: mode <b>${saran === 'serial' ? 'Bluetooth' : 'BLE'}</b>. Pastikan printer menyala${saran === 'serial' ? ' dan sudah di-pairing di Pengaturan HP → Bluetooth' : HP.android && HP.android < 12 ? ' dan Lokasi/GPS HP aktif' : ''}.</div>` : ''}
+    </div>
+    <div class="fl">Cara konek</div>
+    <div class="seg">${[['serial', 'Bluetooth'], ['ble', 'BLE'], ['rawbt', 'RawBT'], ['browser', 'Browser']].map(([v, l]) => `<button class="${PS.mode === v ? 'on' : ''}" onclick="PS.mode='${v}';savePS();printerModal();updPrn();tryReconnect()">${l}</button>`).join('')}</div>
+    ${PS.mode === 'serial' ? `
+      ${serOk() ? '' : '<div class="note" style="color:var(--bad)">Chrome di HP ini belum mendukung mode ini. Update Chrome ke versi terbaru (137+) di Play Store, atau pakai mode BLE / RawBT.</div>'}
+      ${slot('cust', 'Pelanggan')}${PS.sama ? '' : slot('dapur', 'Dapur')}
+      ${tg('sama', 'Dapur pakai printer yang sama')}
+      <div class="note" style="margin:6px 0">Untuk printer thermal Bluetooth biasa — <b>tanpa aplikasi RawBT</b>. Sekali saja: pairing printer di <b>Pengaturan HP → Bluetooth</b> (PIN biasanya 0000 / 1234), lalu tekan <b>Hubungkan</b> dan pilih printernya. Setelah itu tiap aplikasi dibuka printer <b>tersambung otomatis</b>.</div>`
+    : PS.mode === 'ble' ? `
+      ${slot('cust', 'Pelanggan')}${PS.sama ? '' : slot('dapur', 'Dapur')}
+      ${tg('sama', 'Dapur pakai printer yang sama')}
+      <div class="note" style="margin:6px 0">Khusus printer yang mendukung Bluetooth Low Energy (BLE). Bila printer tidak muncul di daftar, pakai mode <b>Bluetooth</b>.</div>`
+    : PS.mode === 'rawbt' ? `<div class="note">Cadangan bila mode Bluetooth tidak bisa (Chrome lama). Install aplikasi RawBT, lalu pilih printer di RawBT.</div>`
     : `<div class="note">Pakai dialog cetak browser / printer USB.</div>`}
     <div class="fl">Kertas</div>
     <div class="seg sm">${[[32, '58 mm'], [48, '80 mm']].map(([v, l]) => `<button class="${PS.width === v ? 'on' : ''}" onclick="PS.width=${v};savePS();printerModal()">${l}</button>`).join('')}</div>
     <div class="fl">Jarak kertas setelah struk (baris)</div>
     <div class="seg sm">${[0, 1, 2, 3, 4, 5].map(v => `<button class="${+PS.feed === v ? 'on' : ''}" onclick="PS.feed=${v};savePS();printerModal()">${v}</button>`).join('')}</div>
     ${tg('cut', 'Potong kertas otomatis (printer ber-cutter)')}
+    <div class="fl">Huruf struk</div>
+    <div class="seg sm">${[['biasa', 'Huruf biasa'], ['printer', 'Bawaan printer']].map(([v, l]) => `<button class="${(PS.font || 'biasa') === v ? 'on' : ''}" onclick="PS.font='${v}';savePS();printerModal()">${l}</button>`).join('')}</div>
+    <div class="note" style="margin:4px 0 6px">${hurufBiasa() ? 'Huruf biasa seperti Arial; judul & TOTAL sedikit lebih besar. Struk dikirim sebagai gambar' + (PS.mode === 'ble' ? ' — di mode BLE cetak bisa lebih lambat' : '') + '. Bila hasil kosong/aneh, pilih <b>Bawaan printer</b>.' : 'Huruf bawaan printer (seperti mesin ketik), paling cepat & cocok untuk semua printer.'}</div>
     <div class="fl">Setelah bayar</div>
     <div class="note" style="margin:0 0 6px">Struk pelanggan di <b>${esc((curOutlet() || {}).nama || 'outlet ini')}</b>: <b>${strukWajib(curOutlet()) ? 'wajib dicetak otomatis' : 'tidak perlu dicetak'}</b> — diatur Owner di menu Outlet.</div>
     <div class="note" style="margin:6px 0">Struk dapur <b>tidak</b> ikut tercetak otomatis — tekan tombol <b>Dapur</b> setelah struk pelanggan keluar.</div>
@@ -1438,6 +1584,16 @@ function printerModal(){
     <div class="note" style="margin:6px 0">Laci harus disambung ke printer dengan kabel RJ11 (port "Cash Drawer"/"DK").</div>
     <div class="mf"><button class="btn grow" onclick="testPrint('cust')">${ic('print', 18)} Tes Struk</button><button class="btn grow" onclick="testPrint('dapur')">${ic('print', 18)} Tes Dapur</button></div>
     <button class="btn full" style="margin-top:8px" onclick="bukaLaci()">${ic('wallet', 18)} Buka Laci</button>`, 'narrow');
+}
+// pilih mode terbaik untuk HP ini, sambungkan, lalu tes buka laci + struk singkat
+async function aturOtomatis(){
+  PS.mode = modeSaran(); savePS(); printerModal(); updPrn();
+  if (PS.mode === 'serial') await serConnect('cust'); else await bleConnect('cust');
+  if (!isOn('cust')) return;
+  try{
+    const p = esc_pos().init().center().bold(1).line('PRINTER SIAP').bold(0).line(asc(D.set.nama || 'Kasir')).line(fdtFull(new Date().toISOString())).left().end();
+    await bleWrite('cust', p.bytes()); toast('Printer tersambung & siap dipakai');
+  }catch(e){ toast(e.message || 'Gagal tes cetak', 'bad') }
 }
 function testPrint(k){
   printStruk({ tes: 1, no: 'TES-001', waktu: new Date().toISOString(), outlet: (curOutlet() || {}).nama || 'Outlet', kasir: S.nama, shift: curShift() || 1, metode: 'Tunai', total: 23000, diterima: 25000, kembali: 2000,
@@ -2855,6 +3011,7 @@ function formModal(title, obj, fields, onSave){
     if (t === 'select') return `<div><label class="fl">${l}</label><select class="inp" data-k="${k}">${o.map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></div>`;
     if (t === 'outlets') return `<div class="f2">${outletPick(v)}</div>`;
     if (t === 'date') return `<div><label class="fl">${l}</label><input class="inp" type="date" data-k="${k}" value="${esc(nz(v))}"></div>`;
+    if (t === 'area') return `<div class="f2"><label class="fl">${l}</label><textarea class="inp" rows="3" data-k="${k}" placeholder="${esc(o || '')}">${esc(nz(v))}</textarea></div>`;
     return `<div class="${t === 'wide' || t === 'pin' ? 'f2' : ''}"><label class="fl">${l}</label><input class="inp" data-k="${k}" ${t === 'pin' ? 'maxlength="20" autocomplete="off"' : ''} value="${esc(nz(v))}" placeholder="${esc(o || '')}"></div>`;
   }).join('')}</div><div class="mf"><button class="btn pri lg grow" onclick="fmSave()">Simpan</button></div>`, 'narrow');
   setTimeout(() => { const f = $('#mbox input'); f && f.focus() }, 60);
@@ -3084,6 +3241,9 @@ function editOutlet(id){
   const o = D.outlets.find(x => x.id === id) || { id: uid(), no: nextNo, nama: '', kode: 'OUT' + nextNo };
   if (!o.struk) o.struk = 'wajib';
   formModal(id ? 'Edit Outlet' : 'Outlet Baru', o, [['nama', 'Nama Outlet', 'wide'], ['kode', 'Kode No. Pesanan', 'wide', 'OUT1'], ['wa', 'ID Grup WA (opsional)', 'wide', '120363…@g.us · kosong = grup utama'],
+    ['judul', 'Judul struk outlet ini', 'wide', (D.set.nama || 'Nama usaha') + ' — contoh: Thai Tea Go Kampus'],
+    ['alamat', 'Alamat / telp di struk (1 baris = 1 enter)', 'area', 'Jl. Merdeka No. 10\nWA 0812-xxxx-xxxx'],
+    ['footer', 'Tulisan bawah struk (kosong = ikut menu Pengaturan)', 'area', 'Terima kasih'],
     ['struk', 'Struk pelanggan', 'select', [['wajib', 'Wajib dicetak otomatis setiap bayar'], ['tidak', 'Tidak perlu dicetak (manual bila diminta)']]]], x => {
     if (!x.nama) return 'Nama wajib diisi';
     x.kode = (x.kode || 'OUT' + x.no).toUpperCase().replace(/\s+/g, '');
@@ -3136,6 +3296,7 @@ function vSet(){
         <textarea id="sHead" class="inp" rows="3" placeholder="Jl. Merdeka No. 10&#10;WA 0812-xxxx-xxxx&#10;IG @namausaha" oninput="prevStruk()">${esc(D.set.header)}</textarea>
         <label class="fl">Footer</label>
         <textarea id="sFoot" class="inp" rows="3" placeholder="Terima kasih&#10;WiFi: tehku / 12345678" oninput="prevStruk()">${esc(D.set.footer)}</textarea>
+        <div class="note" style="margin:8px 0 0">Judul, alamat & tulisan bawah <b>per outlet</b> diatur di <b>☰ → Outlet → ✏️</b>. Bila di outlet kosong, dipakai isian di sini.</div>
         <label class="tog" style="margin-top:10px"><input type="checkbox" id="sOut" ${D.set.showOutlet !== false ? 'checked' : ''} onchange="prevStruk()"><span></span>Tampilkan nama outlet</label>
         <div class="mf"><button class="btn" onclick="tesStruk()">${ic('print', 18)} Tes Cetak</button><button class="btn pri grow" onclick="simpanStruk()">Simpan</button></div>
       </div>
@@ -3268,7 +3429,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
   if (S && (S.role === 'owner' || curOutlet())){ VIEW = isOwner() ? 'dash' : 'kasir'; showApp() } else { setSes(null); showLogin() }
   setInterval(() => { flush(); if (S && VIEW === 'kasir' && document.visibilityState !== 'hidden') syncSesi() }, 30000);
   addEventListener('online', () => { NETBAD = 0; flush() }); addEventListener('offline', updSync);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) flush() });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden){ flush(); tryReconnect() } });
   flush(); tryReconnect();
 })();
 // tanda pilihan tercentang (pengganti CSS :has untuk browser lama)
