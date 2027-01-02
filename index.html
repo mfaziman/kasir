@@ -344,7 +344,7 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '46';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const APP_V = '47';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
 const GS_MIN = '35';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
@@ -2568,6 +2568,14 @@ function bljInfo(){                          // stok semua outlet digabung per n
   return G;
 }
 const hargaKat = n => +((bahanNama(n).find(b => +b.hargaBeli) || {}).hargaBeli || 0);
+// satuan beli (dus, kg, pack…) bisa beda dari satuan stok (pcs, gelas…): 1 satuan beli = isi × satuan stok
+function satBeli(n){
+  const b = bahanNama(n).find(x => x.satuanBeli) || bahanNama(n)[0] || {};
+  const stok = b.satuan || '', sat = b.satuanBeli || stok || 'satuan', isi = b.satuanBeli ? (+b.isiBeli || 1) : 1;
+  return { sat, isi, stok, beda: !!b.satuanBeli && (b.satuanBeli !== stok || isi !== 1) };
+}
+const setaraStok = (n, qty) => { const s = satBeli(n); return s.beda && qty ? `= ${fq(qty * s.isi)} ${s.stok}` : '' };
+const saranBeli = (n, saranStok) => saranStok ? Math.max(1, Math.ceil(saranStok / satBeli(n).isi)) : 1;
 const bljVal = k => { const r = bljDraft().r[k] || {}; return { qty: +r.qty || 0, harga: r.harga !== undefined ? +r.harga : hargaKat(r.nama) } };
 function vBelanja(){
   const m = $('#main'), Dr = bljDraft();
@@ -2596,14 +2604,14 @@ function vBelanja(){
           <div class="chips" style="margin-bottom:10px">${tabs.map(t => `<button class="chip ${BLT === t ? 'on' : ''}" onclick="BLT='${q(t)}';vBelanja()">${t === 'semua' ? 'Semua' : esc(t)}</button>`).join('')}</div>
           <div class="bgrid">${kat.map(g => { const k = bkey(g.nama), ada = Dr.r[k], h = hargaKat(g.nama); return `<button class="bcard ${ada ? 'on' : ''} ${g.habis ? 'habis' : g.perlu ? 'tipis' : ''}" onclick="bljTambah('${q(g.nama)}')">
               <b>${esc(g.nama)}</b>${g.perlu ? `<span class="badge ${g.habis ? 'bad' : 'warn'}">${g.habis ? 'Habis' : 'Menipis'}</span>` : ''}
-              <span class="muted" style="font-size:12px">${h ? rp(h) + ' / ' + esc(g.satuan || 'satuan') : 'harga belum ada'}</span>
+              <span class="muted" style="font-size:12px">${h ? rp(h) + ' / ' + esc(satBeli(g.nama).sat) : 'harga belum ada'}${satBeli(g.nama).beda ? `<br>1 ${esc(satBeli(g.nama).sat)} = ${fq(satBeli(g.nama).isi)} ${esc(satBeli(g.nama).stok)}` : ''}</span>
               ${ada ? `<span class="bq">✓ ${fq(bljVal(k).qty)}</span>` : ''}</button>` }).join('') || `<div class="muted">${BLF && !BLQ ? 'Tidak ada bahan habis/menipis 👍 — matikan filter untuk pilih bahan lain.' : 'Tidak ada bahan.'}</div>`}</div>
         </div>
         <div class="bljlist card">
           <div class="pad row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b style="font-size:16px">Daftar belanja</b><span class="badge">${daftar.length}</span><div class="sp"></div>${daftar.length ? `<button class="btn sm" onclick="bljDraft().r={};save();vBelanja()">Kosongkan</button>` : ''}</div>
           ${urut.length ? urut.map(t => `<div class="bgrp"><div class="row"><b>${t === 'Belum diatur' ? '❔' : '🛒'} ${esc(t)}</b><div class="sp"></div><b>${rp(subT(grp[t]))}</b></div>
             ${grp[t].map(x => { const v = bljVal(x.k), g = G[x.k] || {}; return `<div class="bitem">
-              <div class="grow"><b>${esc(x.nama)}</b><div class="muted" style="font-size:12px">${(g.out || []).filter(o => o.status === 'Habis' || o.status === 'Menipis').map(o => `${esc(o.o)} ${o.q === null ? '' : fq(o.q)}`).join(' · ') || esc(x.satuan || '')}</div></div>
+              <div class="grow"><b>${esc(x.nama)}</b><div class="muted" style="font-size:12px"><b style="color:var(--text)">${esc(satBeli(x.nama).sat)}</b>${setaraStok(x.nama, v.qty) ? ' ' + setaraStok(x.nama, v.qty) : ''}${(g.out || []).filter(o => o.status === 'Habis' || o.status === 'Menipis').length ? ' · sisa ' + g.out.filter(o => o.status === 'Habis' || o.status === 'Menipis').map(o => `${esc(o.o)} ${o.q === null ? '' : fq(o.q) + ' ' + esc(satBeli(x.nama).stok)}`).join(', ') : ''}</div></div>
               <div class="qbox"><button onclick="bljQty('${q(x.k)}',-1)">−</button><input inputmode="decimal" value="${v.qty || ''}" onchange="bljSet('${q(x.k)}','qty',this.value)"><button onclick="bljQty('${q(x.k)}',1)">+</button></div>
               <div class="r" style="min-width:92px"><input class="inp sm money" style="width:92px" inputmode="numeric" value="${v.harga ? fm(v.harga) : ''}" placeholder="harga" oninput="fmtMoney(this)" onchange="bljSet('${q(x.k)}','harga',this.value)">
                 <div style="font-size:12px;font-weight:700;margin-top:2px">${v.qty && v.harga ? rp(v.qty * v.harga) : '–'}</div></div>
@@ -2626,12 +2634,12 @@ function vBelanja(){
 function bljTambah(nama){
   const k = bkey(nama), Dr = bljDraft();
   if (Dr.r[k]){ delete Dr.r[k] }                       // ketuk lagi = keluarkan dari daftar
-  else { const g = bljInfo()[k] || {}, b = bahanNama(nama)[0] || {}; Dr.r[k] = { nama, satuan: b.satuan || g.satuan || '', qty: g.saran || 1 } }
+  else { const g = bljInfo()[k] || {}; Dr.r[k] = { nama, satuan: satBeli(nama).sat, qty: saranBeli(nama, g.saran) } }
   save(); vBelanja();
 }
 function bljMasukSemua(){
   const G = bljInfo(), Dr = bljDraft();
-  Object.keys(G).forEach(k => { const g = G[k]; if (g.perlu && !Dr.r[k]) Dr.r[k] = { nama: g.nama, satuan: g.satuan || '', qty: g.saran || 1 } });
+  Object.keys(G).forEach(k => { const g = G[k]; if (g.perlu && !Dr.r[k]) Dr.r[k] = { nama: g.nama, satuan: satBeli(g.nama).sat, qty: saranBeli(g.nama, g.saran) } });
   save(); vBelanja();
 }
 function bljQty(k, d){ const r = bljDraft().r[k]; if (!r) return; r.qty = Math.max(0, (+r.qty || 0) + d); save(); vBelanja() }
@@ -2648,7 +2656,7 @@ function bljTeks(){
   TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]).forEach(t => {
     const sub = grp[t].reduce((a, x) => { const v = bljVal(x.k); return a + v.qty * v.harga }, 0); tot += sub;
     L.push('', `*${t.toUpperCase()}*`);
-    grp[t].forEach(x => { const v = bljVal(x.k); L.push(`☐ ${x.nama} — ${fq(v.qty)} ${x.satuan || ''}`.trim() + (BLWH && v.harga ? `  (${rp(v.qty * v.harga)})` : '')) });
+    grp[t].forEach(x => { const v = bljVal(x.k); L.push(`☐ ${x.nama} — ${fq(v.qty)} ${satBeli(x.nama).sat}`.trim() + (BLWH && v.harga ? `  (${rp(v.qty * v.harga)})` : '')) });
     if (BLWH && sub) L.push(`   _Subtotal ${rp(sub)}_`);
   });
   if (BLWH && tot) L.push('', `💰 *Total ${rp(tot)}*`);
@@ -2676,7 +2684,8 @@ function simpanBelanja(){
   const Dr = bljDraft(), items = [];
   Object.keys(Dr.r).forEach(k => { const r = Dr.r[k], v = bljVal(k); if (!v.qty) return;
     const untuk = (BLS || []).filter(o => o.bahan.some(b => bkey(b.nama) === k && (b.status === 'Habis' || b.status === 'Menipis'))).map(o => o.nama).join(', ');
-    items.push({ nama: r.nama, satuan: r.satuan || (bahanNama(r.nama)[0] || {}).satuan || '', qty: v.qty, harga: v.harga, tempat: tempatOf(r.nama), untuk }) });
+    const sb = satBeli(r.nama);
+    items.push({ nama: r.nama, satuan: sb.sat + (sb.beda ? ` (isi ${fq(sb.isi)} ${sb.stok})` : ''), qty: v.qty, harga: v.harga, tempat: tempatOf(r.nama), untuk }) });
   if (!items.length) return;
   const tot = items.reduce((a, i) => a + i.qty * i.harga, 0);
   confirmBox(`Simpan belanja ${fTgl(Dr.tgl)}?<br><b>${items.length} bahan · ${rp(tot)}</b>`, () => {
@@ -2959,10 +2968,11 @@ function vBahan(){
   $('#main').innerHTML = `<div class="bar"><h2>Master Bahan</h2><span class="chip muted">${L.length}</span>${o ? `<span class="badge pri">${esc(o.nama)}</span>` : ''}</div>
   ${o && D.outlets.length > 1 ? `<div class="muted" style="margin:-6px 0 12px;font-size:13px">Menampilkan bahan untuk <b>${esc(o.nama)}</b> (termasuk bahan "Semua outlet"). Ganti outlet di pilihan atas.</div>` : ''}
   <div class="qadd"><input id="bNew" class="inp" placeholder="Nama bahan baru${o ? ' untuk ' + esc(o.nama) : ''}" onkeydown="if(event.key==='Enter')quickBahan()"><button class="btn pri" onclick="quickBahan()">${ic('plus', 18)} Tambah</button></div>
-  ${L.length ? `<div class="card tw"><table class="tbl"><thead><tr><th>Bahan</th><th>Satuan</th><th class="r">Stok Min.</th><th>Tempat beli</th><th class="r">Harga beli</th><th>Outlet</th><th></th></tr></thead><tbody>
+  ${L.length ? `<div class="card tw"><table class="tbl"><thead><tr><th>Bahan</th><th>Satuan</th><th class="r">Stok Min.</th><th>Tempat beli</th><th>Satuan beli</th><th class="r">Harga beli</th><th>Outlet</th><th></th></tr></thead><tbody>
     ${L.map(b => `<tr><td><b>${esc(b.nama)}</b></td><td class="muted">${esc(b.satuan || '–')}</td><td class="r">${fq(b.min || 0)}</td>
       <td><select class="inp sm" style="width:auto" onchange="setTempatB('${b.id}',this.value)"><option value="">–</option>${TEMPAT.map(x => `<option ${b.tempat === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
-      <td class="r muted">${+b.hargaBeli ? rp(b.hargaBeli) : '–'}</td>
+      <td class="muted nowrap">${b.satuanBeli ? `${esc(b.satuanBeli)}${(+b.isiBeli || 1) !== 1 || b.satuanBeli !== b.satuan ? ` <span style="font-size:12px">= ${fq(+b.isiBeli || 1)} ${esc(b.satuan || '')}</span>` : ''}` : '<span style="font-size:12px">sama</span>'}</td>
+      <td class="r muted nowrap">${+b.hargaBeli ? rp(b.hargaBeli) + ' / ' + esc(b.satuanBeli || b.satuan || '') : '–'}</td>
       <td>${(b.outlets || []).length ? b.outlets.map(id => outletById(id)).filter(Boolean).map(o => `<span class="badge">${esc(o.nama)}</span>`).join(' ') : '<span class="badge pri">Semua</span>'}</td>
       <td class="r nowrap"><button class="icon-btn" onclick="editBahan('${b.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('bahan','${b.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
   </tbody></table></div>` : empty('layers', o ? 'Belum ada bahan untuk ' + o.nama : 'Belum ada bahan')}`;
@@ -2977,9 +2987,14 @@ function quickBahan(){
 function setTempatB(id, v){ const b = D.bahan.find(x => x.id === id); if (b){ b.tempat = v; dirty() } }
 function editBahan(id){
   const b = D.bahan.find(x => x.id === id);
-  formModal('Edit Bahan', b, [['nama', 'Nama', 'wide'], ['satuan', 'Satuan', '', 'cth: liter, pcs'], ['min', 'Stok minimum (menipis)', 'money'],
-    ['tempat', 'Tempat beli', 'select', [['', '–']].concat(TEMPAT.map(x => [x, x]))], ['hargaBeli', 'Harga beli terakhir / satuan', 'money'], ['outlets', '', 'outlets']],
-    o => { if (!o.nama) return 'Nama wajib diisi'; upsert(D.bahan, o); dirty(); vBahan() });
+  const x = Object.assign({ satuanBeli: '', isiBeli: '' }, b);
+  formModal('Edit Bahan', x, [['nama', 'Nama', 'wide'], ['satuan', 'Satuan stok (dihitung karyawan)', '', 'cth: pcs, gelas, liter'], ['min', 'Stok minimum (menipis)', 'money'],
+    ['tempat', 'Tempat beli', 'select', [['', '–']].concat(TEMPAT.map(x => [x, x]))],
+    ['satuanBeli', 'Satuan beli (saat belanja)', '', 'cth: dus, kg, pack · kosong = sama'], ['isiBeli', 'Isi 1 satuan beli (dalam satuan stok)', '', 'cth: 24'],
+    ['hargaBeli', 'Harga beli / satuan beli', 'money'], ['outlets', '', 'outlets']],
+    o => { if (!o.nama) return 'Nama wajib diisi'; o.satuanBeli = String(o.satuanBeli || '').trim(); o.isiBeli = +String(o.isiBeli || '').replace(',', '.') || (o.satuanBeli ? 1 : '');
+      upsert(D.bahan, o); dirty(); vBahan() });
+  const isi = $('#mbox [data-k="isiBeli"]'); if (isi) isi.setAttribute('inputmode', 'decimal');
 }
 
 /* =====================================================
