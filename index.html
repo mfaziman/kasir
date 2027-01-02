@@ -349,8 +349,8 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '56';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '38';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '59';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '40';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -597,7 +597,8 @@ function bukaMenu(){
 function isiMenu(){
   const o = curOutlet();
   $('#drawer .dw-panel').innerHTML = `<div class="dw-head"><div class="logo">${ic('cart', 22)}</div><div><b>${esc(D.set.nama || 'Kasir')}</b><div class="muted" style="font-size:12px">${esc(S.nama)} · ${esc(o ? o.nama : '—')}</div></div><div class="sp"></div><button class="icon-btn" onclick="tutupMenu()">${ic('x', 20)}</button></div>
-    <div class="dw-list">${navList().map(([v, i, l]) => `<button class="${navOn(v) ? 'on' : ''}" onclick="tutupMenu();go('${v}')">${ic(i, 20)}<span>${l}</span>${navBadge(v)}</button>`).join('')}</div>`;
+    <div class="dw-list">${navList().map(([v, i, l]) => `<button class="${navOn(v) ? 'on' : ''}" onclick="tutupMenu();go('${v}')">${ic(i, 20)}<span>${l}</span>${navBadge(v)}</button>`).join('')}
+      ${D.set.gasUrl ? `<button onclick="tutupMenu();pulihDariHP()" style="margin-top:8px;opacity:.8">${ic('up', 20)}<span>Pulihkan bahan/menu dari HP ini</span></button>` : ''}</div>`;
 }
 function tutupMenu(){ const d = $('#drawer'); if (d) d.classList.remove('on') }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupMenu() });
@@ -734,19 +735,62 @@ function masterObj(){ const o = { outlets: D.outlets, users: D.users, produk: D.
 let pushing = false;
 // Kirim master dengan pengaman: Sheets menolak bila datanya lebih baru dari yang terakhir diambil perangkat ini
 let conflictWarned = false;
+// pilihan saat data di perangkat & Sheets berbeda: Gabungkan (disarankan) / Ambil dari Sheets / Timpa / Batal
+function pilihMaster(pesan, timpa){
+  openModal(`<div class="cf"><h3 style="font-size:16px;font-weight:600;line-height:1.5">${pesan}</h3>
+    <button class="btn pri lg full" style="margin-top:12px" onclick="closeModal();gabungMaster()">Gabungkan (disarankan)</button>
+    <div class="muted" style="font-size:12px;margin:4px 2px 10px">Menu, bahan & outlet di perangkat ini dipakai (yang terbaru), lalu data yang hanya ada di Sheets ditambahkan. Tidak ada yang dihapus.</div>
+    <button class="btn full" onclick="closeModal();pullMaster(false,true)">Ambil dari Sheets</button>
+    <div class="muted" style="font-size:12px;margin:4px 2px 8px">Perubahan di perangkat ini yang belum terkirim akan dibuang.</div>
+    ${timpa ? `<button class="btn full" style="margin-top:8px;color:var(--bad)" onclick="closeModal();pushMaster(false,true)">Timpa Sheets dengan perangkat ini</button>` : ''}
+    <button class="btn full" style="margin-top:8px" onclick="closeModal()">Batal</button></div>`, 'narrow');
+}
+async function gabungMaster(){
+  if (!online()) return toast('Perlu internet', 'bad');
+  toast('Menggabungkan…', 'warn');
+  try{
+    const pin = D.pinAuth || D.set.ownerPin || '', j = await getApi('action=master&pin=' + encodeURIComponent(pin), 30000);
+    if (!j.ok || !j.master) throw new Error(j.err || 'Master tidak ada');
+    if (!j.owner) throw new Error('PIN Owner tidak cocok');
+    const m = j.master, buang = new Set((D.hapusId || []).concat(D.hapusOutlet || [])), n = {};
+    ['outlets', 'users', 'produk', 'bahan', 'grup'].forEach(k => {
+      const L = D[k] = D[k] || []; n[k] = 0;
+      (m[k] || []).forEach(x => {
+        const y = L.find(z => z.id === x.id);
+        if (!y){ if (!buang.has(x.id) && !(k === 'users' && buang.has(x.outletId))){ L.push(x); n[k]++ } return }
+        if (k === 'bahan') ['tempat', 'hargaBeli', 'satuanBeli', 'isiBeli'].forEach(f => { if ((y[f] === undefined || y[f] === '') && x[f] !== undefined) y[f] = x[f] });
+      });
+    });
+    D.outlets.sort((a, b) => (a.no || 0) - (b.no || 0));
+    if (!D.keuLoaded && m.keu){ D.keu = m.keu; D.keuLoaded = true }
+    D.masterBase = +m.v || 0; D.masterDirty = true; save();
+    await pushMaster(false);
+    if (!D.masterDirty){ toast(`Digabung: +${n.bahan} bahan, +${n.produk} menu, +${n.outlets} outlet, +${n.users} akun`); go(VIEW) }
+  }catch(e){ toast('Gagal: ' + (e.message || e), 'bad') }
+}
 async function pushMaster(silent, force){
   if (!D.set.gasUrl) return silent || toast('Isi URL Sheets dulu', 'warn');
   if (pushing) return; pushing = true;
   try{
-    const j = await post({ action: 'saveMaster', master: masterObj(), base: D.masterBase || 0, force: !!force, pin: D.pinAuth || D.set.ownerPin || '' });
+    const j = await post({ action: 'saveMaster', master: masterObj(), base: D.masterBase || 0, force: !!force, hapusOutlet: D.hapusOutlet || [], hapusId: D.hapusId || [], pin: D.pinAuth || D.set.ownerPin || '' });
+    if (!j.ok && j.err === 'hapus'){
+      pushing = false; const L = j.hilang || [], nm = L.slice(0, 8).map(esc).join(', ') + (L.length > 8 ? ` dan ${L.length - 8} lainnya` : '');
+      if (silent){ toast(`Kirim master dibatalkan: ${L.length} bahan/menu di Sheets tidak ada di perangkat ini`, 'bad'); return }
+      return pilihMaster(`Kirim master <b>dibatalkan</b> supaya data tidak terhapus.<br>Di Sheets masih ada <b>${nm}</b>, tetapi di perangkat ini tidak ada.`, false);
+    }
+    if (!j.ok && j.err === 'outlet'){
+      pushing = false; const nm = (j.hilang || []).map(esc).join(', ');
+      if (silent){ toast('Kirim master dibatalkan: outlet ' + (j.hilang || []).join(', ') + ' tidak ada di perangkat ini', 'bad'); return }
+      return pilihMaster(`Kirim master <b>dibatalkan</b> supaya outlet tidak terhapus.<br>Di Sheets masih ada outlet <b>${nm}</b>, tetapi di perangkat ini tidak ada.`, false);
+    }
     if (!j.ok && j.err === 'conflict'){
       pushing = false;
       if (silent){ if (!conflictWarned){ conflictWarned = true; toast('Data menu di Sheets berbeda dengan perangkat ini. Buka menu Sheets untuk memilih.', 'warn') } return }
-      return confirmBox(`Data menu/bahan di Sheets <b>berbeda</b> dengan perangkat ini.<br><br>Timpa Sheets dengan data <b>perangkat ini</b> (${D.produk.length} menu, ${D.bahan.length} bahan)?<br><span class="muted" style="font-size:13px">Pilih Batal lalu "Ambil master" bila data yang benar ada di Sheets.</span>`, () => pushMaster(false, true), true);
+      return pilihMaster(`Data menu/bahan di Sheets <b>berbeda</b> dengan perangkat ini (${D.produk.length} menu, ${D.bahan.length} bahan).`, true);
     }
     if (!j.ok && j.err === 'pin') throw new Error('PIN Owner di perangkat ini tidak cocok dengan Sheets. Keluar lalu login Owner lagi.');
     if (!j.ok) throw new Error(j.err);
-    D.pinAuth = D.set.ownerPin; D.masterDirty = false; D.masterBase = j.v || Date.now(); conflictWarned = false; save(); renderTop(); silent || toast('Master terkirim');
+    D.pinAuth = D.set.ownerPin; D.masterDirty = false; D.masterBase = j.v || Date.now(); D.hapusOutlet = []; D.hapusId = []; conflictWarned = false; save(); renderTop(); silent || toast('Master terkirim');
   }catch(e){ silent || toast(navigator.onLine ? 'Gagal: ' + (e.message || e) : 'Offline · terkirim otomatis nanti', 'warn') }
   pushing = false;
 }
@@ -756,7 +800,7 @@ async function pullMaster(silent, force, pinCoba){
     await pushMaster(true);
     if (D.masterDirty){
       if (silent) return false;
-      confirmBox(`Perangkat ini punya perubahan menu/bahan yang <b>belum terkirim</b>.<br><br>Ambil data dari Sheets dan <b>buang</b> perubahan di perangkat ini?`, () => pullMaster(false, true), true);
+      pilihMaster(`Perangkat ini punya perubahan menu/bahan yang <b>belum terkirim</b>.`, false);
       return false;
     }
   }
@@ -3026,7 +3070,7 @@ function fmSave(){
 }
 function upsert(arr, o){ const i = arr.findIndex(x => x.id === o.id); i < 0 ? arr.push(o) : arr[i] = o }
 function delItem(kind, id, after){
-  confirmBox('Hapus data ini?', () => { D[kind] = D[kind].filter(x => x.id !== id); dirty(); (after || (() => go(VIEW)))() }, true);
+  confirmBox('Hapus data ini?', () => { D[kind] = D[kind].filter(x => x.id !== id); if (kind === 'bahan' || kind === 'produk') D.hapusId = (D.hapusId || []).concat(id); dirty(); (after || (() => go(VIEW)))() }, true);
 }
 
 /* =====================================================
@@ -3223,7 +3267,7 @@ function editBahan(id){
    ===================================================== */
 function vOutlet(){
   $('#main').innerHTML = `<div class="stack">
-  <div class="card"><div class="ch"><b>Outlet</b><span class="badge pri">${D.outlets.length}</span><div class="sp"></div><button class="btn pri" onclick="editOutlet()">${ic('plus', 18)} Outlet</button></div>
+  <div class="card"><div class="ch"><b>Outlet</b><span class="badge pri">${D.outlets.length}</span><div class="sp"></div>${D.set.gasUrl ? `<button class="btn" onclick="pulihOutlet()">${ic('up', 18)} Pulihkan outlet</button>` : ''}<button class="btn pri" onclick="editOutlet()">${ic('plus', 18)} Outlet</button></div>
     ${D.outlets.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Nama</th><th>Kode</th><th>Tab Sheets</th><th></th></tr></thead><tbody>
     ${D.outlets.map(o => `<tr><td><b>${esc(o.nama)}</b></td><td><span class="badge">${esc(o.kode)}</span></td><td class="muted">${esc(o.nama)}</td>
       <td class="r nowrap"><button class="icon-btn" onclick="editOutlet('${o.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delOutlet('${o.id}')">${ic('trash', 18)}</button></td></tr>`).join('')}
@@ -3235,6 +3279,70 @@ function vOutlet(){
     </tbody></table></div>` : empty('user', 'Belum ada akun')}</div>
   <div class="card pad row"><b>${ic('key', 18)} PIN Owner</b><div class="sp"></div><button class="btn" onclick="editOwnerPin()">Ubah PIN</button></div>
   </div>`;
+}
+/* ---------- pulihkan outlet yang hilang dari master (dari tab transaksi di Sheets) ---------- */
+function idYatim(){            // ID outlet lama yang masih dipakai menu/bahan/akun/karyawan tapi outletnya tidak ada
+  const ada = new Set(D.outlets.map(o => o.id)), R = {};
+  const r = id => id && !ada.has(id) ? (R[id] = R[id] || { id, akun: [], menu: 0, bahan: 0, kry: [], no: 0, nama: '' }) : null;
+  D.users.forEach(u => { const x = r(u.outletId); if (x) x.akun.push(u.nama) });
+  D.produk.forEach(p => (p.outlets || []).forEach(id => { const x = r(id); if (x) x.menu++ }));
+  D.bahan.forEach(b => (b.outlets || []).forEach(id => { const x = r(id); if (x) x.bahan++ }));
+  ((keu().karyawan) || []).forEach(k => { const x = r(k.outletId); if (x) x.kry.push(k.nama) });
+  D.trx.concat(D.hold || [], D.closing || []).forEach(t => { const x = r(t.outletId); if (x && t.outletNo){ x.no = +t.outletNo; x.nama = t.outlet || x.nama } });
+  return Object.values(R);
+}
+let PULIH = null;
+async function pulihOutlet(){
+  if (!online()) return toast('Perlu internet', 'bad');
+  toast('Memeriksa tab outlet di Sheets…', 'warn');
+  try{
+    const j = await getApi('action=outlettab&pin=' + encodeURIComponent(D.pinAuth || D.set.ownerPin || ''), 30000);
+    if (!j.ok) throw new Error(j.err === 'pin' ? 'PIN Owner tidak cocok' : j.err);
+    const hil = j.tabs.filter(t => !D.outlets.some(o => +o.no === +t.no)), yt = idYatim();
+    PULIH = { hil, yt };
+    if (!hil.length) return openModal(`<div class="mh"><h3>Pulihkan outlet</h3>${xbtn()}</div><div class="note">Semua tab outlet di Sheets sudah ada di daftar outlet. Tidak ada yang perlu dipulihkan.</div>`, 'narrow');
+    const info = y => [y.akun.length ? 'akun: ' + y.akun.join(', ') : '', y.kry.length ? 'karyawan: ' + y.kry.join(', ') : '', y.menu ? y.menu + ' menu' : '', y.bahan ? y.bahan + ' bahan' : ''].filter(Boolean).join(' · ') || 'tanpa data';
+    const tebak = t => { const y = yt.find(y => y.no === t.no) || yt.find(y => y.akun.some(a => t.kasir.includes(a))); return y ? y.id : '' };
+    openModal(`<div class="mh"><h3>Pulihkan outlet</h3>${xbtn()}</div>
+      <div class="note" style="margin:0 0 10px">Outlet di bawah ini masih punya tab transaksi di Sheets tetapi hilang dari daftar outlet. Centang yang mau dipulihkan. Bila ada <b>data lama</b> (akun, menu, bahan) yang cocok, pilih supaya semuanya tersambung lagi.</div>
+      ${hil.map((t, i) => `<div class="card pad" style="margin-bottom:8px">
+        <div class="row" style="gap:6px"><label class="tog" style="margin:0"><input type="checkbox" class="plh" data-i="${i}" checked><span></span><b>${esc(t.nama)}</b></label><em class="badge">No ${t.no}</em>${t.kode ? `<em class="badge">${esc(t.kode)}</em>` : ''}</div>
+        <div class="muted" style="font-size:12px;margin:4px 0 6px">${t.baris} baris transaksi${t.akhir ? ' · terakhir ' + fdtFull(t.akhir) : ''}${t.kasir.length ? ' · kasir: ' + esc(t.kasir.join(', ')) : ''}</div>
+        <select class="inp plhId" data-i="${i}"><option value="">Outlet baru (tanpa data lama)</option>${yt.map(y => `<option value="${y.id}" ${tebak(t) === y.id ? 'selected' : ''}>Data lama — ${esc(info(y))}</option>`).join('')}</select></div>`).join('')}
+      <div class="mf"><button class="btn pri lg grow" onclick="doPulih()">Pulihkan</button></div>`, 'narrow');
+  }catch(e){ toast('Gagal: ' + (e.message || e), 'bad') }
+}
+/* ---------- kirim bahan & menu dari HP yang datanya masih lengkap ke Sheets (perlu PIN Owner) ---------- */
+function pulihDariHP(){
+  const per = D.outlets.map(o => `<div class="row" style="font-size:13px"><span>${esc(o.nama)}</span><div class="sp"></div><b>${bahanOutlet(o.id).length} bahan</b></div>`).join('');
+  openModal(`<div class="mh"><h3>Pulihkan dari HP ini</h3>${xbtn()}</div>
+    <div class="note" style="margin:0 0 10px">Pakai ini di HP yang daftar bahan/menunya <b>masih lengkap</b>. Bahan & menu di HP ini dikirim ke Sheets dan <b>digabung</b> (tidak ada yang dihapus). Setelah itu, di HP Owner tekan <b>Pengaturan → Ambil master</b>.</div>
+    <div class="card pad" style="margin-bottom:10px"><div class="row"><b>Di HP ini</b><div class="sp"></div><span>${D.bahan.length} bahan · ${D.produk.length} menu</span></div>${per}</div>
+    <label class="fl">PIN Owner</label><input id="plPin" class="inp" type="password" inputmode="numeric" autocomplete="off">
+    <div class="mf"><button class="btn pri lg grow" onclick="doPulihHP()">Kirim ke Sheets</button></div>`, 'narrow');
+}
+async function doPulihHP(){
+  const pin = $('#plPin').value.trim(); if (!pin) return toast('Isi PIN Owner', 'warn');
+  if (!online()) return toast('Perlu internet', 'bad');
+  toast('Mengirim…', 'warn');
+  try{
+    const j = await post({ action: 'pulihMaster', pin, bahan: D.bahan, produk: D.produk });
+    if (!j.ok) throw new Error(j.err === 'pin' ? 'PIN Owner salah' : j.err);
+    closeModal();
+    openModal(`<div class="mh"><h3>Berhasil</h3>${xbtn()}</div><div class="note">Sheets diperbarui: <b>${j.res.bahan.tambah}</b> bahan dikembalikan, ${j.res.bahan.ubah} bahan diperbaiki outletnya, <b>${j.res.produk.tambah}</b> menu dikembalikan, ${j.res.produk.ubah} menu diperbaiki.<br><br>Sekarang di <b>HP Owner</b>: buka <b>Pengaturan → Ambil master</b>.</div>`, 'narrow');
+  }catch(e){ toast('Gagal: ' + (e.message || e), 'bad') }
+}
+function doPulih(){
+  const pakai = new Set(); let n = 0;
+  document.querySelectorAll('#mbox .plh').forEach(c => {
+    if (!c.checked) return;
+    const t = PULIH.hil[+c.dataset.i], sel = $(`#mbox .plhId[data-i="${c.dataset.i}"]`).value;
+    const id = sel && !pakai.has(sel) ? sel : uid(); pakai.add(id);
+    D.outlets.push({ id, no: t.no, nama: t.nama, kode: t.kode || 'OUT' + t.no, struk: 'wajib' }); n++;
+  });
+  if (!n) return toast('Pilih minimal 1 outlet', 'warn');
+  D.outlets.sort((a, b) => a.no - b.no); closeModal(); dirty(); vOutlet(); renderTop();
+  toast(n + ' outlet dipulihkan & dikirim ke Sheets');
 }
 function editOutlet(id){
   const nextNo = D.outlets.reduce((a, o) => Math.max(a, o.no || 0), 0) + 1;
@@ -3254,7 +3362,7 @@ function editOutlet(id){
 }
 function delOutlet(id){
   confirmBox('Hapus outlet & akun karyawannya?', () => {
-    D.outlets = D.outlets.filter(o => o.id !== id); D.users = D.users.filter(u => u.outletId !== id);
+    D.outlets = D.outlets.filter(o => o.id !== id); D.users = D.users.filter(u => u.outletId !== id); D.hapusOutlet = (D.hapusOutlet || []).concat(id);
     if (S.outletId === id){ S.outletId = (D.outlets[0] && D.outlets[0].id) || ''; setSes(S) }
     dirty(); vOutlet();
   }, true);
