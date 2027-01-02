@@ -223,7 +223,11 @@ em.nv{font-style:normal}.nbad{color:var(--bad)}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .bcard{position:relative;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:86px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .bcard.tipis{background:#fffaf0;border-color:#f3d9a8}.bcard.habis{background:#fff5f5;border-color:#f5c2c4}.bcard.on{outline:2px solid var(--pri);outline-offset:-1px}
-.bcard b{padding-right:30px}.bcard .bq{position:absolute;top:8px;right:8px;background:var(--pri);color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:2px 7px}
+.bcard{cursor:pointer}.bcard b{padding-right:30px}.bcard .bedit{position:absolute;bottom:6px;right:6px;width:26px;height:26px;border-radius:8px;color:var(--muted);display:flex;align-items:center;justify-content:center}.bcard .bedit:hover{background:#eef0f4}.bcard .bq{position:absolute;top:8px;right:8px;background:var(--pri);color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:2px 7px}
+.blist{overflow:hidden}.blk{padding:8px 14px;background:#f6f7fa;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}.blk span{font-weight:600;margin-left:4px}
+.brow{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-top:1px solid #f1f2f5}.brow.on{background:#f3f7ff}
+.brow .bnm{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:4px 0;min-width:0}.brow .bnm b{font-size:15px}.brow .bnm span{font-size:12px;color:var(--muted)}
+.qbox.sm button{width:28px;height:30px}.qbox.sm input{width:40px;height:30px;font-size:14px}
 .bljlist{position:sticky;top:8px;overflow:hidden}.bgrp{padding:10px 14px;border-bottom:1px solid var(--line)}.bitem{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px dashed var(--line)}
 .qbox{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}.qbox button{width:30px;height:34px;font-size:18px;font-weight:700}.qbox input{width:46px;height:34px;border:0;text-align:center;font-weight:700;font-size:15px}
 .bljfoot2{background:#fafbfd}
@@ -344,8 +348,8 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '47';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '35';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '49';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '36';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -488,7 +492,7 @@ function showLogin(){
     <button class="btn full inst ${INSTALL ? '' : 'hide'}" onclick="pasang()">${ic('down', 18)} Pasang Aplikasi</button>
     <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">Versi ${APP_V}</div>
   </div>`;
-  setTimeout(() => { const f = kry && !$('#lnama').value ? $('#lnama') : $('#lpin'); f && f.focus() }, 60);
+  setTimeout(() => { const n = $('#lnama'), f = kry && n && !n.value ? n : $('#lpin'); f && f.focus() }, 60);
 }
 function doLogin(){
   const oid = $('#lout').value, pin = $('#lpin').value.trim();
@@ -2047,8 +2051,8 @@ function hitungGaji(x, ym){
   const sisa = Math.max(0, A.jatahLibur - (+s.libur || 0));
   const lembur = sisa * A.uangLibur;
   const mnt = +s.mnt || 0, bonus = mnt <= A.maxTelat ? A.bonusAbsen : 0;   // total terlambat sebulan ≤ batas → dapat bonus
-  const gaji = +x.gaji || 0, kasbon = +s.kasbon || 0;
-  return { gaji, libur: +s.libur || 0, jatah: A.jatahLibur, sisa, uangLibur: A.uangLibur, lembur, mnt, maxTelat: A.maxTelat, bonusMax: A.bonusAbsen, bonus, kasbon,
+  const kb = (s.kb || []).slice().sort((a, b) => a.tgl < b.tgl ? -1 : 1), gaji = +x.gaji || 0, kasbon = (+s.kasbon || 0) + kb.reduce((a, k) => a + (+k.nom || 0), 0);
+  return { gaji, libur: +s.libur || 0, jatah: A.jatahLibur, sisa, uangLibur: A.uangLibur, lembur, mnt, maxTelat: A.maxTelat, bonusMax: A.bonusAbsen, bonus, kasbon, kb, kbLama: +s.kasbon || 0,
     biaya: gaji + lembur + bonus, diterima: gaji + lembur + bonus - kasbon };
 }
 const bulanBar = v => `<div class="row" style="gap:6px"><button class="icon-btn" onclick="SLIPM=ymAdd(SLIPM,-1);go('${v}')">‹</button>
@@ -2098,7 +2102,8 @@ function vSlip(){
     <div class="fgrid" style="margin-top:14px">
       <div><label class="fl">Libur diambil (hari)</label><input class="inp" inputmode="numeric" id="sLibur" value="${s.libur || ''}" placeholder="0" oninput="slipSet('libur',this.value)"></div>
       <div><label class="fl">Total terlambat (menit)</label><input class="inp" inputmode="numeric" id="sTelat" value="${s.mnt || ''}" placeholder="0" oninput="slipSet('mnt',this.value)"></div>
-      <div class="f2"><label class="fl">Kasbon bulan ini</label><input class="inp money" inputmode="numeric" id="sKasbon" value="${fm(s.kasbon)}" placeholder="0" oninput="fmtMoney(this);slipSet('kasbon',this.value)"></div>
+      <div class="f2"><div class="row" style="margin-top:6px"><label class="fl" style="margin:0">Kasbon ${fBln(SLIPM)}</label><div class="sp"></div><button class="btn sm pri" onclick="tambahKasbon()">${ic('plus', 16)} Kasbon</button></div>
+        <div id="kbList">${kbListHTML(g)}</div></div>
     </div>
   </div>
   <div class="card pad" id="slipBox">${slipHTML(g)}</div>
@@ -2109,10 +2114,31 @@ function vSlip(){
   </div>
   ${x.wa ? '' : `<div class="muted" style="font-size:13px;margin-top:8px">No. WA belum diisi — tekan ✏️ untuk menambahkan, atau WA akan meminta pilih kontak.</div>`}`;
 }
+const kbListHTML = g => (g.kb.length || g.kbLama) ? `<table class="tbl" style="margin-top:6px"><tbody>
+    ${g.kbLama ? `<tr><td class="muted">tanpa tanggal</td><td>(isian lama)</td><td class="r"><b>${rp(g.kbLama)}</b></td><td class="r"><button class="icon-btn" onclick="hapusKasbon('lama')">${ic('trash', 16)}</button></td></tr>` : ''}
+    ${g.kb.map(k => `<tr><td class="nowrap">${fTgl(k.tgl)}</td><td class="muted">${esc(k.ket || '')}</td><td class="r"><b>${rp(k.nom)}</b></td><td class="r"><button class="icon-btn" onclick="hapusKasbon('${k.id}')">${ic('trash', 16)}</button></td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="2">Total kasbon</td><td class="r">${rp(g.kasbon)}</td><td></td></tr></tfoot></table>` : '<div class="muted" style="font-size:13px;margin-top:6px">Belum ada kasbon bulan ini.</div>';
+function tambahKasbon(){
+  const x = { tgl: SLIPM === ymNow() ? today() : SLIPM + '-01', nom: 0, ket: '' };
+  formModal('Tambah kasbon', x, [['tgl', 'Tanggal kasbon', 'date'], ['nom', 'Nominal', 'money'], ['ket', 'Keterangan (opsional)', 'wide', 'cth: pinjam untuk berobat']], o => {
+    if (!o.tgl) return 'Isi tanggal'; if (!(+o.nom)) return 'Isi nominal';
+    const K = keu(), ym = o.tgl.slice(0, 7); K.slip = K.slip || {}; K.slip[ym] = K.slip[ym] || {};
+    const s = K.slip[ym][SLIPK] = Object.assign({ libur: 0, mnt: 0, kasbon: 0 }, K.slip[ym][SLIPK] || {});
+    s.kb = (s.kb || []).concat([{ id: uid(), tgl: o.tgl, nom: +o.nom, ket: o.ket || '' }]);
+    keuDirty(); if (ym !== SLIPM){ toast(`Kasbon masuk ke ${fBln(ym)}`); SLIPM = ym } vSlip();
+  });
+}
+function hapusKasbon(id){
+  confirmBox('Hapus kasbon ini?', () => {
+    const s = ((keu().slip || {})[SLIPM] || {})[SLIPK]; if (!s) return;
+    if (id === 'lama') s.kasbon = 0; else s.kb = (s.kb || []).filter(k => k.id !== id);
+    keuDirty(); vSlip();
+  }, true);
+}
 const slipHTML = g => `<div class="sl"><span>Gaji pokok</span><b>${rp(g.gaji)}</b></div>
   <div class="sl"><span>Ganti libur<small>libur ${g.libur} dari ${g.jatah} hari · sisa ${g.sisa} × ${rp(g.uangLibur)}</small></span><b>${g.lembur ? '+' + rp(g.lembur) : rp(0)}</b></div>
   <div class="sl"><span>Bonus absen<small>${g.bonus ? `terlambat ${g.mnt} menit (maks. ${g.maxTelat})` : `hangus · terlambat ${g.mnt} menit (lebih dari ${g.maxTelat})`}</small></span><b>${g.bonus ? '+' + rp(g.bonus) : rp(0)}</b></div>
-  <div class="sl"><span>Kasbon</span><b class="${g.kasbon ? 'nbad' : ''}">${g.kasbon ? '−' + rp(g.kasbon) : rp(0)}</b></div>
+  <div class="sl"><span>Kasbon<small>${g.kb.length ? g.kb.map(k => `${k.tgl.slice(8)}/${k.tgl.slice(5, 7)} ${rp(k.nom)}`).join(' · ') : g.kasbon ? '' : 'tidak ada'}</small></span><b class="${g.kasbon ? 'nbad' : ''}">${g.kasbon ? '−' + rp(g.kasbon) : rp(0)}</b></div>
   <div class="sl tot"><span>Diterima</span><b>${rp(g.diterima)}</b></div>`;
 function slipSet(k, v){
   const K = keu(), ym = SLIPM, x = K.karyawan.find(q => q.id === SLIPK); if (!x) return;
@@ -2129,7 +2155,7 @@ function slipText(){
     `💼 Gaji pokok: ${rp(g.gaji)}`,
     `🏖️ Ganti libur: ${rp(g.lembur)}`, `      ▫️ libur ${g.libur} dari ${g.jatah} hari, sisa ${g.sisa} × ${rp(g.uangLibur)}`,
     `⭐ Bonus absen: ${rp(g.bonus)}`, `      ▫️ total terlambat ${g.mnt} menit${g.bonus ? '' : ` (lebih dari ${g.maxTelat} menit, bonus hangus)`}`,
-    `➖ Kasbon: ${g.kasbon ? '-' + rp(g.kasbon) : rp(0)}`, '', `💰 *Diterima: ${rp(g.diterima)}*`, '', 'Terima kasih atas kerja kerasnya 🙏'].join('\n');
+    `➖ Kasbon: ${g.kasbon ? '-' + rp(g.kasbon) : rp(0)}`].concat(g.kb.map(k => `      ▫️ ${fTgl(k.tgl)}: ${rp(k.nom)}${k.ket ? ' (' + k.ket + ')' : ''}`), g.kbLama ? [`      ▫️ tanpa tanggal: ${rp(g.kbLama)}`] : [], ['', `💰 *Diterima: ${rp(g.diterima)}*`, '', 'Terima kasih atas kerja kerasnya 🙏']).join('\n');
 }
 function waNo(n){ n = String(n || '').replace(/\D/g, ''); if (n.startsWith('0')) n = '62' + n.slice(1); else if (n.startsWith('8')) n = '62' + n; return n }
 function kirimSlip(){
@@ -2544,155 +2570,157 @@ function editSaldo(){
   });
 }
 
-/* ---------- BELANJA (Owner): bahan habis/menipis semua outlet → daftar belanja per tempat ---------- */
+/* ---------- BELANJA (Owner): seperti kasir — katalog belanja sendiri, pilih, qty, total otomatis ---------- */
 const TEMPAT = ['Pasar', 'Toko Plastik', 'Frozen Food', 'Toko Grosir', 'Lainnya'];
-let BLS = null, BLSemua = false;
+let BLS = null, BLT = 'semua', BLQ = '', BLWH = false;
 const BLH = {};
-const bljDraft = () => (D.belanjaDraft = D.belanjaDraft || { tgl: today(), r: {} });
 const bkey = n => String(n || '').trim().toLowerCase();
 const bahanNama = n => D.bahan.filter(b => bkey(b.nama) === bkey(n));
-const tempatOf = n => (bahanNama(n).find(b => b.tempat) || {}).tempat || '';
-function setTempat(n, v){ bahanNama(n).forEach(b => b.tempat = v); dirty(); vBelanja() }
-let BLT = 'semua', BLQ = '', BLF = true;   // tab tempat, cari, filter habis/menipis
-function bljInfo(){                          // stok semua outlet digabung per nama bahan
-  const G = {};
-  (BLS || []).forEach(o => o.bahan.forEach(b => {
-    const k = bkey(b.nama), g = G[k] = G[k] || { nama: b.nama, satuan: b.satuan, out: [], saran: 0, perlu: false, habis: false };
-    g.out.push({ o: o.nama, q: b.q, min: b.min, status: b.status });
-    if (b.status === 'Habis' || b.status === 'Menipis'){ g.perlu = true; g.saran += Math.max(0, (b.min || 0) * 2 - Math.max(0, b.q || 0)) }
-    if (b.status === 'Habis') g.habis = true;
-    if (!g.satuan) g.satuan = b.satuan;
-  }));
-  // katalog = semua bahan master (walau belum ada data stok)
-  D.bahan.forEach(b => { const k = bkey(b.nama); if (!G[k]) G[k] = { nama: b.nama, satuan: b.satuan || '', out: [], saran: 0, perlu: false } });
-  return G;
-}
-const hargaKat = n => +((bahanNama(n).find(b => +b.hargaBeli) || {}).hargaBeli || 0);
-// satuan beli (dus, kg, pack…) bisa beda dari satuan stok (pcs, gelas…): 1 satuan beli = isi × satuan stok
-function satBeli(n){
-  const b = bahanNama(n).find(x => x.satuanBeli) || bahanNama(n)[0] || {};
-  const stok = b.satuan || '', sat = b.satuanBeli || stok || 'satuan', isi = b.satuanBeli ? (+b.isiBeli || 1) : 1;
-  return { sat, isi, stok, beda: !!b.satuanBeli && (b.satuanBeli !== stok || isi !== 1) };
-}
-const setaraStok = (n, qty) => { const s = satBeli(n); return s.beda && qty ? `= ${fq(qty * s.isi)} ${s.stok}` : '' };
-const saranBeli = (n, saranStok) => saranStok ? Math.max(1, Math.ceil(saranStok / satBeli(n).isi)) : 1;
-const bljVal = k => { const r = bljDraft().r[k] || {}; return { qty: +r.qty || 0, harga: r.harga !== undefined ? +r.harga : hargaKat(r.nama) } };
+const katB = () => { const K = keu(); K.belanjaKat = K.belanjaKat || []; return K.belanjaKat };   // katalog belanja (hanya Owner)
+const bljDraft = () => { const d = (D.belanjaDraft = D.belanjaDraft || { tgl: today(), r: {} }); d.c = d.c || {}; return d };   // c = keranjang {id: {qty, harga}}
+const itemB = id => katB().find(x => x.id === id);
+const hargaC = id => { const c = bljDraft().c[id] || {}, it = itemB(id) || {}; return c.harga !== undefined ? +c.harga : +it.harga || 0 };
 function vBelanja(){
-  const m = $('#main'), Dr = bljDraft();
-  const pin = encodeURIComponent(D.pinAuth || D.set.ownerPin || '');
-  const draw = st => {
-    if (VIEW !== 'belanja') return;
-    if (!BLS && st !== 'off' && st !== 'err') return m.innerHTML = `<div class="bar"><h2>Belanja</h2></div>` + empty('cart', 'Memuat stok semua outlet…');
-    const G = bljInfo(), all = Object.keys(G).map(k => G[k]).sort((a, b) => (b.habis - a.habis) || (b.perlu - a.perlu) || a.nama.localeCompare(b.nama));
-    const perlu = all.filter(g => g.perlu), belumMasuk = perlu.filter(g => !Dr.r[bkey(g.nama)]);
-    const kat = all.filter(g => (BLT === 'semua' || (tempatOf(g.nama) || 'Belum diatur') === BLT) && (!BLF || g.perlu || BLQ) && (!BLQ || bkey(g.nama).includes(bkey(BLQ))));
-    const daftar = Object.keys(Dr.r).map(k => Object.assign({ k }, Dr.r[k]));
-    const grp = {}; daftar.forEach(x => { const t = tempatOf(x.nama) || 'Belum diatur'; (grp[t] = grp[t] || []).push(x) });
-    const urut = TEMPAT.concat(['Belum diatur']).filter(t => grp[t]);
-    const subT = L => L.reduce((a, x) => { const v = bljVal(x.k); return a + v.qty * v.harga }, 0), total = subT(daftar), nIsi = daftar.filter(x => bljVal(x.k).qty > 0).length;
-    const tabs = ['semua'].concat(TEMPAT, ['Belum diatur']);
-    const q = x => x.replace(/'/g, "\\'");
-    m.innerHTML = `<div class="bar"><h2>Belanja</h2>${BLS ? `<span class="chip ${perlu.length ? 'bad' : 'muted'}">${perlu.length} habis/menipis</span>` : '<span class="badge bad">Stok outlet belum termuat</span>'}<div class="sp"></div>
-        <label class="row" style="gap:6px;font-size:13px">Tanggal <input type="date" class="inp sm" style="width:auto" value="${Dr.tgl}" onchange="bljDraft().tgl=this.value;save()"></label>
-        <button class="icon-btn" onclick="BLS=null;vBelanja()">${ic('refresh')}</button></div>
-      ${belumMasuk.length ? `<div class="card pad row talert warn" style="margin-bottom:12px"><span style="font-size:20px">⚠️</span><div><b>${belumMasuk.length} bahan habis/menipis belum masuk daftar</b><div style="font-size:12px">${belumMasuk.slice(0, 6).map(g => esc(g.nama)).join(', ')}${belumMasuk.length > 6 ? ', …' : ''}</div></div><div class="sp"></div>
-        <button class="btn sm pri" onclick="bljMasukSemua()">${ic('plus', 16)} Masukkan semua</button></div>` : ''}
-      <div class="bljwrap">
-        <div class="bljkat">
-          <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><div class="srch grow" style="min-width:160px">${ic('search', 18)}<input id="bljQ" placeholder="Cari bahan…" value="${esc(BLQ)}" oninput="BLQ=this.value;vBelanja.fokus=1;clearTimeout(vBelanja.t);vBelanja.t=setTimeout(vBelanja,250)"></div>
-            <label class="tog" style="margin:0"><input type="checkbox" ${BLF ? 'checked' : ''} onchange="BLF=this.checked;vBelanja()"><span></span>Hanya habis/menipis</label></div>
-          <div class="chips" style="margin-bottom:10px">${tabs.map(t => `<button class="chip ${BLT === t ? 'on' : ''}" onclick="BLT='${q(t)}';vBelanja()">${t === 'semua' ? 'Semua' : esc(t)}</button>`).join('')}</div>
-          <div class="bgrid">${kat.map(g => { const k = bkey(g.nama), ada = Dr.r[k], h = hargaKat(g.nama); return `<button class="bcard ${ada ? 'on' : ''} ${g.habis ? 'habis' : g.perlu ? 'tipis' : ''}" onclick="bljTambah('${q(g.nama)}')">
-              <b>${esc(g.nama)}</b>${g.perlu ? `<span class="badge ${g.habis ? 'bad' : 'warn'}">${g.habis ? 'Habis' : 'Menipis'}</span>` : ''}
-              <span class="muted" style="font-size:12px">${h ? rp(h) + ' / ' + esc(satBeli(g.nama).sat) : 'harga belum ada'}${satBeli(g.nama).beda ? `<br>1 ${esc(satBeli(g.nama).sat)} = ${fq(satBeli(g.nama).isi)} ${esc(satBeli(g.nama).stok)}` : ''}</span>
-              ${ada ? `<span class="bq">✓ ${fq(bljVal(k).qty)}</span>` : ''}</button>` }).join('') || `<div class="muted">${BLF && !BLQ ? 'Tidak ada bahan habis/menipis 👍 — matikan filter untuk pilih bahan lain.' : 'Tidak ada bahan.'}</div>`}</div>
-        </div>
-        <div class="bljlist card">
-          <div class="pad row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b style="font-size:16px">Daftar belanja</b><span class="badge">${daftar.length}</span><div class="sp"></div>${daftar.length ? `<button class="btn sm" onclick="bljDraft().r={};save();vBelanja()">Kosongkan</button>` : ''}</div>
-          ${urut.length ? urut.map(t => `<div class="bgrp"><div class="row"><b>${t === 'Belum diatur' ? '❔' : '🛒'} ${esc(t)}</b><div class="sp"></div><b>${rp(subT(grp[t]))}</b></div>
-            ${grp[t].map(x => { const v = bljVal(x.k), g = G[x.k] || {}; return `<div class="bitem">
-              <div class="grow"><b>${esc(x.nama)}</b><div class="muted" style="font-size:12px"><b style="color:var(--text)">${esc(satBeli(x.nama).sat)}</b>${setaraStok(x.nama, v.qty) ? ' ' + setaraStok(x.nama, v.qty) : ''}${(g.out || []).filter(o => o.status === 'Habis' || o.status === 'Menipis').length ? ' · sisa ' + g.out.filter(o => o.status === 'Habis' || o.status === 'Menipis').map(o => `${esc(o.o)} ${o.q === null ? '' : fq(o.q) + ' ' + esc(satBeli(x.nama).stok)}`).join(', ') : ''}</div></div>
-              <div class="qbox"><button onclick="bljQty('${q(x.k)}',-1)">−</button><input inputmode="decimal" value="${v.qty || ''}" onchange="bljSet('${q(x.k)}','qty',this.value)"><button onclick="bljQty('${q(x.k)}',1)">+</button></div>
-              <div class="r" style="min-width:92px"><input class="inp sm money" style="width:92px" inputmode="numeric" value="${v.harga ? fm(v.harga) : ''}" placeholder="harga" oninput="fmtMoney(this)" onchange="bljSet('${q(x.k)}','harga',this.value)">
-                <div style="font-size:12px;font-weight:700;margin-top:2px">${v.qty && v.harga ? rp(v.qty * v.harga) : '–'}</div></div>
-              <button class="icon-btn" onclick="delete bljDraft().r['${q(x.k)}'];save();vBelanja()">${ic('x', 16)}</button></div>` }).join('')}</div>`).join('')
-            : `<div class="pad muted" style="font-size:14px">Ketuk bahan di katalog untuk memasukkan ke daftar belanja.</div>`}
-          <div class="pad bljfoot2"><div class="row"><span class="muted">Total · ${nIsi} bahan</span><div class="sp"></div><b style="font-size:20px">${rp(total)}</b></div>
-            <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" ${daftar.length || perlu.length ? '' : 'disabled'} onclick="bljWA()" style="color:#1f9d6a">${ic('copy', 18)} Teks WA</button>
-              <button class="btn pri grow" ${nIsi ? '' : 'disabled'} onclick="simpanBelanja()">${ic('check', 18)} Simpan belanja</button></div></div>
-        </div>
+  if (!keuSiap(vBelanja)) return;
+  const m = $('#main'), Dr = bljDraft(), K = katB();
+  const katOf = x => x.kategori || 'Tanpa kategori';
+  const tabs = ['semua'].concat([...new Set(K.map(katOf))].sort((a, b) => (a === 'Tanpa kategori') - (b === 'Tanpa kategori') || a.localeCompare(b)));
+  const L = K.filter(x => (BLT === 'semua' || katOf(x) === BLT) && (!BLQ || bkey(x.nama).includes(bkey(BLQ)))).sort((a, b) => a.nama.localeCompare(b.nama));
+  const LG = {}; L.forEach(x => (LG[katOf(x)] = LG[katOf(x)] || []).push(x));
+  const C = Object.keys(Dr.c).filter(id => itemB(id));
+  const grp = {}; C.forEach(id => { const t = itemB(id).tempat || 'Lainnya'; (grp[t] = grp[t] || []).push(id) });
+  const urut = TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]);
+  const subT = ids => ids.reduce((a, id) => a + (+Dr.c[id].qty || 0) * hargaC(id), 0), total = subT(C);
+  const low = stokMenipis(), q = x => String(x).replace(/'/g, "\\'");
+  m.innerHTML = `<div class="bar"><h2>Belanja</h2>${low.length ? `<button class="chip bad" onclick="lihatMenipis()">⚠️ ${low.length} stok habis/menipis</button>` : ''}<div class="sp"></div>
+      <label class="row" style="gap:6px;font-size:13px">Tanggal <input type="date" class="inp sm" style="width:auto" value="${Dr.tgl}" onchange="bljDraft().tgl=this.value;save()"></label>
+      <button class="btn sm" onclick="editItemB()">${ic('plus', 16)} Item</button></div>
+    <div class="bljwrap">
+      <div class="bljkat">
+        <div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="bljQ" placeholder="Cari item belanja…" value="${esc(BLQ)}" oninput="BLQ=this.value;vBelanja.fokus=1;clearTimeout(vBelanja.t);vBelanja.t=setTimeout(vBelanja,200)"></div>
+        ${tabs.length > 1 ? `<div class="chips" style="margin-bottom:10px">${tabs.map(t => `<button class="chip ${BLT === t ? 'on' : ''}" onclick="BLT='${q(t)}';vBelanja()">${t === 'semua' ? 'Semua' : esc(t)}</button>`).join('')}</div>` : ''}
+        ${K.length ? (L.length ? `<div class="card blist">${tabs.slice(1).filter(t => LG[t]).map(t => `<div class="blk">${esc(t)} <span>${LG[t].length}</span></div>
+            ${LG[t].map(x => { const c = Dr.c[x.id]; return `<div class="brow ${c ? 'on' : ''}">
+              <button class="bnm" onclick="bljPilih('${x.id}')"><b>${esc(x.nama)}</b><span>${x.harga ? rp(x.harga) : 'harga –'} / ${esc(x.satuan || 'satuan')}${x.tempat ? ' · ' + esc(x.tempat) : ''}</span></button>
+              ${c ? `<div class="qbox sm"><button onclick="bljQty('${x.id}',-1)">−</button><input inputmode="decimal" value="${fq(c.qty)}" onchange="bljSetQ('${x.id}',this.value)"><button onclick="bljQty('${x.id}',1)">+</button></div>`
+                  : `<button class="btn sm" onclick="bljPilih('${x.id}')">${ic('plus', 16)}</button>`}
+              <button class="icon-btn" onclick="editItemB('${x.id}')">${ic('edit', 16)}</button></div>` }).join('')}`).join('')}</div>` : '<div class="muted">Tidak ditemukan.</div>')
+          : `<div class="card pad" style="text-align:center"><b>Katalog belanja masih kosong</b><div class="muted" style="margin:6px 0 12px;font-size:14px">Isi sendiri item belanja beserta satuan &amp; harganya, atau ambil dari daftar Bahan.</div>
+              <button class="btn pri" onclick="editItemB()">${ic('plus', 18)} Tambah item</button> ${D.bahan.length ? `<button class="btn" onclick="ambilDariBahan()">Ambil dari daftar Bahan</button>` : ''}</div>`}
       </div>
-      <h3 class="ct" style="margin-top:20px">Riwayat belanja (30 hari)</h3><div id="bljHist"></div>`;
-    if (vBelanja.fokus){ vBelanja.fokus = 0; const i = $('#bljQ'); if (i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
-    riwayatBelanja(pin);
-  };
-  if (BLS) return draw();
-  if (!D.set.gasUrl || !online()) return draw('off');
-  draw('load');
-  getApi(`action=belanja&pin=${pin}`, 30000).then(j => { if (j.ok) BLS = j.outlets || []; draw(j.ok ? '' : 'err') }).catch(() => draw('off'));
+      <div class="bljlist card">
+        <div class="pad row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b style="font-size:16px">Rencana belanja</b><span class="badge">${C.length}</span><div class="sp"></div>${C.length ? `<button class="btn sm" onclick="bljDraft().c={};save();vBelanja()">Kosongkan</button>` : ''}</div>
+        ${urut.length ? urut.map(t => `<div class="bgrp"><div class="row"><b>🛒 ${esc(t)}</b><div class="sp"></div><b>${rp(subT(grp[t]))}</b></div>
+          ${grp[t].map(id => { const it = itemB(id), c = Dr.c[id], h = hargaC(id); return `<div class="bitem">
+            <div class="grow"><b>${esc(it.nama)}</b><div class="muted" style="font-size:12px">${rp(h)} / ${esc(it.satuan || 'satuan')}</div></div>
+            <div class="qbox"><button onclick="bljQty('${id}',-1)">−</button><input inputmode="decimal" value="${fq(c.qty)}" onchange="bljSetQ('${id}',this.value)"><button onclick="bljQty('${id}',1)">+</button></div>
+            <div class="r" style="min-width:84px"><b>${rp(c.qty * h)}</b><div><button class="link" style="font-size:11px" onclick="ubahHargaC('${id}')">ubah harga</button></div></div></div>` }).join('')}</div>`).join('')
+          : '<div class="pad muted" style="font-size:14px">Ketuk item di katalog untuk menambahkan. Ketuk lagi untuk menambah qty.</div>'}
+        <div class="pad bljfoot2"><div class="row"><span class="muted">Total · ${C.length} item</span><div class="sp"></div><b style="font-size:22px">${rp(total)}</b></div>
+          <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" ${C.length ? '' : 'disabled'} onclick="bljWA()">${ic('copy', 18)} Teks WA</button>
+            <button class="btn grow" ${C.length ? '' : 'disabled'} onclick="cetakBelanja()">${ic('print', 18)} Struk</button></div>
+          <button class="btn pri full" style="margin-top:8px" ${C.length ? '' : 'disabled'} onclick="simpanBelanja()">${ic('check', 18)} Simpan belanja</button></div>
+      </div>
+    </div>
+    <h3 class="ct" style="margin-top:20px">Riwayat belanja (30 hari)</h3><div id="bljHist"></div>`;
+  if (vBelanja.fokus){ vBelanja.fokus = 0; const i = $('#bljQ'); if (i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
+  riwayatBelanja(encodeURIComponent(D.pinAuth || D.set.ownerPin || ''));
+  if (!BLS && D.set.gasUrl && online() && !vBelanja.muat){ vBelanja.muat = 1;
+    getApi(`action=belanja&pin=${encodeURIComponent(D.pinAuth || D.set.ownerPin || '')}`, 30000).then(j => { vBelanja.muat = 0; if (j.ok){ BLS = j.outlets || []; if (VIEW === 'belanja') vBelanja() } }).catch(() => { vBelanja.muat = 0 }) }
 }
-function bljTambah(nama){
-  const k = bkey(nama), Dr = bljDraft();
-  if (Dr.r[k]){ delete Dr.r[k] }                       // ketuk lagi = keluarkan dari daftar
-  else { const g = bljInfo()[k] || {}; Dr.r[k] = { nama, satuan: satBeli(nama).sat, qty: saranBeli(nama, g.saran) } }
-  save(); vBelanja();
-}
-function bljMasukSemua(){
-  const G = bljInfo(), Dr = bljDraft();
-  Object.keys(G).forEach(k => { const g = G[k]; if (g.perlu && !Dr.r[k]) Dr.r[k] = { nama: g.nama, satuan: satBeli(g.nama).sat, qty: saranBeli(g.nama, g.saran) } });
-  save(); vBelanja();
-}
-function bljQty(k, d){ const r = bljDraft().r[k]; if (!r) return; r.qty = Math.max(0, (+r.qty || 0) + d); save(); vBelanja() }
-function bljSet(k, f, v){
-  const r = bljDraft().r[k]; if (!r) return;
-  r[f] = f === 'harga' ? num(v) : (+String(v).replace(',', '.') || 0); save(); vBelanja();
-}
-let BLWH = false;   // tampilkan harga di teks WA
-function bljTeks(){
-  const Dr = bljDraft(), G = bljInfo(), daftar = Object.keys(Dr.r).map(k => Object.assign({ k }, Dr.r[k])).filter(x => bljVal(x.k).qty > 0);
-  const grp = {}; daftar.forEach(x => { const t = tempatOf(x.nama) || 'Lainnya'; (grp[t] = grp[t] || []).push(x) });
-  const L = [`🛒 *BELANJA ${fTgl(Dr.tgl).toUpperCase()}*`];
-  let tot = 0;
-  TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]).forEach(t => {
-    const sub = grp[t].reduce((a, x) => { const v = bljVal(x.k); return a + v.qty * v.harga }, 0); tot += sub;
-    L.push('', `*${t.toUpperCase()}*`);
-    grp[t].forEach(x => { const v = bljVal(x.k); L.push(`☐ ${x.nama} — ${fq(v.qty)} ${satBeli(x.nama).sat}`.trim() + (BLWH && v.harga ? `  (${rp(v.qty * v.harga)})` : '')) });
-    if (BLWH && sub) L.push(`   _Subtotal ${rp(sub)}_`);
+function bljPilih(id){ const c = bljDraft().c; c[id] = c[id] || { qty: 0 }; c[id].qty = (+c[id].qty || 0) + 1; save(); vBelanja() }
+function bljQty(id, d){ const c = bljDraft().c; if (!c[id]) return; c[id].qty = Math.max(0, (+c[id].qty || 0) + d); if (!c[id].qty) delete c[id]; save(); vBelanja() }
+function bljSetQ(id, v){ const c = bljDraft().c; const n = +String(v).replace(',', '.') || 0; if (n > 0) c[id].qty = n; else delete c[id]; save(); vBelanja() }
+function ubahHargaC(id){
+  const it = itemB(id), x = { harga: hargaC(id), simpan: true };
+  formModal('Harga ' + esc(it.nama), x, [['harga', 'Harga / ' + (it.satuan || 'satuan'), 'money']], o => {
+    bljDraft().c[id].harga = +o.harga || 0; it.harga = +o.harga || 0; keuDirty(); vBelanja();   // harga baru jadi harga katalog
   });
-  if (BLWH && tot) L.push('', `💰 *Total ${rp(tot)}*`);
-  const sisa = Object.keys(G).filter(k => G[k].perlu && !(bljVal(k).qty > 0)).map(k => G[k].nama);
-  if (sisa.length) L.push('', `⚠️ _Stok habis/menipis belum dibeli: ${sisa.join(', ')}_`);
-  return daftar.length || sisa.length ? L.join('\n') : '';
+}
+function editItemB(id){
+  const K = katB(), x = K.find(i => i.id === id) || { id: uid(), nama: '', satuan: '', harga: 0, tempat: '' };
+  formModal(id ? 'Edit item belanja' : 'Item belanja baru', x, [['nama', 'Nama item', 'wide', 'cth: Susu UHT, Gelas plastik 16oz'], ['kategori', 'Kategori', '', 'cth: Bahan baku, Kemasan'], ['satuan', 'Satuan beli', '', 'cth: dus, kg, pack'],
+    ['harga', 'Harga / satuan', 'money'], ['tempat', 'Tempat beli', 'select', [['', '–']].concat(TEMPAT.map(t => [t, t]))]], o => {
+    o.kategori = String(o.kategori || '').trim();
+    if (!o.nama) return 'Isi nama item';
+    o.harga = +o.harga || 0; upsert(K, o); keuDirty(); vBelanja();
+  });
+  const kt = $('#mbox [data-k="kategori"]');
+  if (kt){ kt.setAttribute('list', 'katL'); kt.insertAdjacentHTML('afterend', `<datalist id="katL">${[...new Set(['Bahan baku', 'Kemasan', 'Kebersihan', 'Gas & operasional', 'Lainnya'].concat(K.map(i => i.kategori).filter(Boolean)))].map(k => `<option value="${esc(k)}">`).join('')}</datalist>`) }
+  if (id){ const f = $('#mbox .mf'); if (f) f.insertAdjacentHTML('afterbegin', `<button class="btn" style="color:var(--bad)" onclick="hapusItemB('${id}')">${ic('trash', 18)}</button>`) }
+}
+function hapusItemB(id){ confirmBox('Hapus item dari katalog belanja?', () => { keu().belanjaKat = katB().filter(x => x.id !== id); delete bljDraft().c[id]; keuDirty(); vBelanja() }, true) }
+function ambilDariBahan(){
+  const K = katB(), ada = new Set(K.map(x => bkey(x.nama)));
+  [...new Map(D.bahan.map(b => [bkey(b.nama), b])).values()].forEach(b => { if (!ada.has(bkey(b.nama)))
+    K.push({ id: uid(), nama: b.nama, kategori: 'Bahan baku', satuan: b.satuanBeli || b.satuan || '', harga: +b.hargaBeli || 0, tempat: b.tempat || '' }) });
+  keuDirty(); toast('Item diambil dari daftar Bahan — cek satuan & harganya'); vBelanja();
+}
+// info stok habis/menipis dari closing (hanya pengingat)
+function stokMenipis(){
+  const out = {};
+  (BLS || []).forEach(o => o.bahan.forEach(b => { if (b.status === 'Habis' || b.status === 'Menipis'){ const k = bkey(b.nama); (out[k] = out[k] || { nama: b.nama, list: [] }).list.push(`${o.nama}: ${b.q === null ? '-' : fq(b.q)} ${b.satuan || ''}`) } }));
+  return Object.keys(out).map(k => out[k]);
+}
+function lihatMenipis(){
+  const L = stokMenipis();
+  openModal(`<div class="mh"><h3>Stok habis / menipis</h3>${xbtn()}</div><div class="muted" style="font-size:13px;margin-bottom:8px">Dari stok yang diinput karyawan saat closing.</div>
+    ${L.map(x => { const it = katB().find(i => bkey(i.nama) === bkey(x.nama)); return `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${esc(x.nama)}</b><div class="muted" style="font-size:12px">${esc(x.list.join(' · '))}</div></div>
+      ${it ? `<button class="btn sm" onclick="closeModal();bljPilih('${it.id}')">${ic('plus', 14)} Rencana</button>` : '<span class="muted" style="font-size:12px">belum di katalog</span>'}</div>` }).join('')}`, 'narrow');
+}
+function bljTeks(){
+  const Dr = bljDraft(), C = Object.keys(Dr.c).filter(id => itemB(id));
+  const grp = {}; C.forEach(id => { const t = itemB(id).tempat || 'Lainnya'; (grp[t] = grp[t] || []).push(id) });
+  const L = [`🛒 *BELANJA ${fTgl(Dr.tgl).toUpperCase()}*`]; let tot = 0;
+  TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]).forEach(t => {
+    const sub = grp[t].reduce((a, id) => a + Dr.c[id].qty * hargaC(id), 0); tot += sub;
+    L.push('', `*${t.toUpperCase()}*`);
+    grp[t].forEach(id => { const it = itemB(id), c = Dr.c[id]; L.push(`☐ ${it.nama} — ${fq(c.qty)} ${it.satuan || ''}`.trim() + (BLWH ? `  (${rp(c.qty * hargaC(id))})` : '')) });
+    if (BLWH) L.push(`   _Subtotal ${rp(sub)}_`);
+  });
+  if (BLWH) L.push('', `💰 *Total ${rp(tot)}*`);
+  return L.join('\n');
 }
 function bljWA(){
-  const t = bljTeks();
-  if (!t) return toast('Daftar belanja masih kosong', 'warn');
-  openModal(`<div class="mh"><h3>Preview daftar belanja</h3>${xbtn()}</div>
+  openModal(`<div class="mh"><h3>Teks daftar belanja</h3>${xbtn()}</div>
     <label class="tog" style="margin:0 0 8px"><input type="checkbox" ${BLWH ? 'checked' : ''} onchange="BLWH=this.checked;$('#waTxt').value=bljTeks()"><span></span>Tampilkan harga</label>
-    <textarea id="waTxt" class="inp" style="height:46vh;font-family:ui-monospace,monospace;font-size:13.5px;line-height:1.5;white-space:pre-wrap">${esc(t)}</textarea>
+    <textarea id="waTxt" class="inp" style="height:46vh;font-family:ui-monospace,monospace;font-size:13.5px;line-height:1.5;white-space:pre-wrap">${esc(bljTeks())}</textarea>
     <div class="note" style="margin-top:6px">Teks boleh diedit dulu sebelum disalin.</div>
     <div class="mf"><button class="btn grow" onclick="salinWA()">${ic('copy', 18)} Salin</button>
       <button class="btn pri grow" style="background:#1f9d6a;border-color:#1f9d6a" onclick="window.open('https://wa.me/?text='+encodeURIComponent($('#waTxt').value),'_blank')">${ic('up', 18)} Buka WA</button></div>`, 'narrow');
 }
 function salinWA(){
   const t = $('#waTxt').value;
-  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Daftar belanja disalin')).catch(() => {
-    const a = $('#waTxt'); a.select(); document.execCommand('copy'); toast('Daftar belanja disalin');
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Teks disalin')).catch(() => { $('#waTxt').select(); document.execCommand('copy'); toast('Teks disalin') });
+}
+// struk daftar belanja ke printer kasir
+async function cetakBelanja(){
+  const Dr = bljDraft(), C = Object.keys(Dr.c).filter(id => itemB(id));
+  const grp = {}; C.forEach(id => { const t = itemB(id).tempat || 'Lainnya'; (grp[t] = grp[t] || []).push(id) });
+  const p = esc_pos().init().center().bold(1).line('DAFTAR BELANJA').bold(0).line(fTgl(Dr.tgl)).left().hr();
+  let tot = 0;
+  TEMPAT.concat(Object.keys(grp).filter(t => !TEMPAT.includes(t))).filter(t => grp[t]).forEach(t => {
+    p.bold(1).line(t.toUpperCase()).bold(0);
+    grp[t].forEach(id => { const it = itemB(id), c = Dr.c[id], h = hargaC(id); tot += c.qty * h;
+      p.lines('[ ] ' + it.nama).line(lr(`    ${fq(c.qty)} ${it.satuan || ''} x ${rpp(h)}`, rpp(c.qty * h))) });
+    p.hr();
   });
+  p.bold(1).line(lr('TOTAL', rpp(tot))).bold(0);
+  try{
+    if (PS.mode === 'browser'){ $('#struk').innerHTML = `<pre style="font:12px monospace;white-space:pre-wrap">${esc(bljTeks())}</pre>`; return window.print() }
+    if (PS.mode === 'rawbt') rawbt(p.end().bytes()); else await bleWrite('cust', p.end().bytes());
+    toast('Struk belanja dicetak');
+  }catch(e){ toast(e.message || 'Printer belum terhubung', 'bad') }
 }
 function simpanBelanja(){
-  const Dr = bljDraft(), items = [];
-  Object.keys(Dr.r).forEach(k => { const r = Dr.r[k], v = bljVal(k); if (!v.qty) return;
-    const untuk = (BLS || []).filter(o => o.bahan.some(b => bkey(b.nama) === k && (b.status === 'Habis' || b.status === 'Menipis'))).map(o => o.nama).join(', ');
-    const sb = satBeli(r.nama);
-    items.push({ nama: r.nama, satuan: sb.sat + (sb.beda ? ` (isi ${fq(sb.isi)} ${sb.stok})` : ''), qty: v.qty, harga: v.harga, tempat: tempatOf(r.nama), untuk }) });
+  const Dr = bljDraft(), items = Object.keys(Dr.c).filter(id => itemB(id)).map(id => { const it = itemB(id);
+    return { nama: it.nama, satuan: it.satuan || '', qty: +Dr.c[id].qty, harga: hargaC(id), tempat: it.tempat || '', untuk: '' } });
   if (!items.length) return;
   const tot = items.reduce((a, i) => a + i.qty * i.harga, 0);
-  confirmBox(`Simpan belanja ${fTgl(Dr.tgl)}?<br><b>${items.length} bahan · ${rp(tot)}</b>`, () => {
+  confirmBox(`Simpan belanja ${fTgl(Dr.tgl)}?<br><b>${items.length} item · ${rp(tot)}</b>`, () => {
     enqueue('belanja', { id: uid(), tanggal: Dr.tgl, items, oleh: S.nama, pin: D.pinAuth || D.set.ownerPin });
-    items.forEach(i => { if (i.harga) bahanNama(i.nama).forEach(b => b.hargaBeli = i.harga) });   // harga terakhir jadi harga katalog
-    D.belanjaDraft = { tgl: today(), r: {} }; dirty(); flush(); Object.keys(BLH).forEach(k => delete BLH[k]);
-    toast('Belanja tersimpan'); vBelanja();
+    D.belanjaDraft = { tgl: today(), r: {}, c: {} }; save(); flush(); Object.keys(BLH).forEach(k => delete BLH[k]);
+    toast('Belanja tersimpan — masuk ke Keuangan'); vBelanja();
   });
 }
 function riwayatBelanja(pin){
