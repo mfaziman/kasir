@@ -348,7 +348,7 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '49';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const APP_V = '50';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
 const GS_MIN = '36';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
@@ -2879,18 +2879,22 @@ const mcls = m => m >= .5 ? 'ok' : m >= .3 ? 'warn' : 'bad';
 function vProduk(){
   if (PTAB !== 'grup') PTAB = 'menu';
   const isM = PTAB === 'menu';
-  $('#main').innerHTML = `<div class="bar"><h2>Produk & HPP</h2>
+  const o = outletById(S.outletId);
+  $('#main').innerHTML = `<div class="bar"><h2>Produk & HPP</h2>${isM && o ? `<span class="badge pri">${esc(o.nama)}</span>` : ''}
     <div class="seg sm">${[['menu', 'Menu'], ['grup', 'Grup Pilihan']].map(([v, l]) => `<button class="${PTAB === v ? 'on' : ''}" onclick="PTAB='${v}';vProduk()">${l}</button>`).join('')}</div>
     <div class="sp"></div><button class="btn pri" onclick="${isM ? 'editProd()' : 'editGrup()'}">${ic('plus', 18)} ${isM ? 'Menu' : 'Grup'}</button></div>
   ${isM ? tblProd() : tblGrup()}`;
 }
 function tblProd(){
-  if (!D.produk.length) return empty('tag', 'Belum ada menu');
-  return `<div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th></th></tr></thead><tbody>
-  ${D.produk.map(p => { const mg = p.harga ? (p.harga - p.hpp) / p.harga : 0; return `<tr class="${p.aktif === false ? 'off' : ''}">
+  const o = outletById(S.outletId), L = D.produk.filter(p => !o || !(p.outlets || []).length || p.outlets.includes(o.id));   // menu tanpa outlet = tampil di semua outlet
+  if (!L.length) return empty('tag', o ? 'Belum ada menu untuk ' + o.nama : 'Belum ada menu');
+  return `${o && D.outlets.length > 1 ? `<div class="muted" style="margin:-6px 0 12px;font-size:13px">Menampilkan menu untuk <b>${esc(o.nama)}</b> (${L.length} dari ${D.produk.length}), termasuk menu "Semua outlet". Ganti outlet di pilihan atas.</div>` : ''}
+  <div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th>Outlet</th><th></th></tr></thead><tbody>
+  ${L.map(p => { const mg = p.harga ? (p.harga - p.hpp) / p.harga : 0; return `<tr class="${p.aktif === false ? 'off' : ''}">
     <td><b>${esc(p.nama)}</b>${grupOf(p).map(g => `<span class="mini">${esc(g.nama)}</span>`).join('')}</td>
     <td>${esc(p.kategori || '–')}</td><td class="r">${rp(p.harga)}</td><td class="r">${rp(p.hpp)}</td>
     <td class="r"><span class="badge ${mcls(mg)}">${pct(mg)}</span></td>
+    <td>${(p.outlets || []).length ? p.outlets.map(id => outletById(id)).filter(Boolean).map(x => `<span class="badge">${esc(x.nama)}</span>`).join(' ') : '<span class="badge pri">Semua</span>'}</td>
     <td class="r nowrap"><button class="icon-btn" onclick="editProd('${p.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('produk','${p.id}')">${ic('trash', 18)}</button></td></tr>` }).join('')}
   </tbody></table></div>`;
 }
