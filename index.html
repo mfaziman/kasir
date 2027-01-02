@@ -348,8 +348,8 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '50';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
-const GS_MIN = '36';                      // versi Code.gs minimal yang dibutuhkan
+const APP_V = '51';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const GS_MIN = '37';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
   stok: {}, trx: [], closing: [], stokLog: [], counter: {}, queue: [], sesi: {}, devCode: {}, closedSids: {}, hold: [], stokQty: {}, stokShift: {}, waInfo: {}, hapusLog: [],
@@ -2882,21 +2882,53 @@ function vProduk(){
   const o = outletById(S.outletId);
   $('#main').innerHTML = `<div class="bar"><h2>Produk & HPP</h2>${isM && o ? `<span class="badge pri">${esc(o.nama)}</span>` : ''}
     <div class="seg sm">${[['menu', 'Menu'], ['grup', 'Grup Pilihan']].map(([v, l]) => `<button class="${PTAB === v ? 'on' : ''}" onclick="PTAB='${v}';vProduk()">${l}</button>`).join('')}</div>
-    <div class="sp"></div><button class="btn pri" onclick="${isM ? 'editProd()' : 'editGrup()'}">${ic('plus', 18)} ${isM ? 'Menu' : 'Grup'}</button></div>
+    <div class="sp"></div><button class="btn" onclick="pdfProduk()">${ic('down', 18)} PDF</button><button class="btn pri" onclick="${isM ? 'editProd()' : 'editGrup()'}">${ic('plus', 18)} ${isM ? 'Menu' : 'Grup'}</button></div>
   ${isM ? tblProd() : tblGrup()}`;
 }
 function tblProd(){
   const o = outletById(S.outletId), L = D.produk.filter(p => !o || !(p.outlets || []).length || p.outlets.includes(o.id));   // menu tanpa outlet = tampil di semua outlet
   if (!L.length) return empty('tag', o ? 'Belum ada menu untuk ' + o.nama : 'Belum ada menu');
   return `${o && D.outlets.length > 1 ? `<div class="muted" style="margin:-6px 0 12px;font-size:13px">Menampilkan menu untuk <b>${esc(o.nama)}</b> (${L.length} dari ${D.produk.length}), termasuk menu "Semua outlet". Ganti outlet di pilihan atas.</div>` : ''}
-  <div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th>Outlet</th><th></th></tr></thead><tbody>
+  <div class="card tw"><table class="tbl"><thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Profit kotor</th><th class="r">Margin</th><th>Outlet</th><th></th></tr></thead><tbody>
   ${L.map(p => { const mg = p.harga ? (p.harga - p.hpp) / p.harga : 0; return `<tr class="${p.aktif === false ? 'off' : ''}">
     <td><b>${esc(p.nama)}</b>${grupOf(p).map(g => `<span class="mini">${esc(g.nama)}</span>`).join('')}</td>
-    <td>${esc(p.kategori || '–')}</td><td class="r">${rp(p.harga)}</td><td class="r">${rp(p.hpp)}</td>
+    <td>${esc(p.kategori || '–')}</td><td class="r">${rp(p.harga)}</td><td class="r">${rp(p.hpp)}</td><td class="r"><b class="${p.harga - p.hpp < 0 ? 'nbad' : ''}">${rp((+p.harga || 0) - (+p.hpp || 0))}</b></td>
     <td class="r"><span class="badge ${mcls(mg)}">${pct(mg)}</span></td>
     <td>${(p.outlets || []).length ? p.outlets.map(id => outletById(id)).filter(Boolean).map(x => `<span class="badge">${esc(x.nama)}</span>`).join(' ') : '<span class="badge pri">Semua</span>'}</td>
     <td class="r nowrap"><button class="icon-btn" onclick="editProd('${p.id}')">${ic('edit', 18)}</button><button class="icon-btn" onclick="delItem('produk','${p.id}')">${ic('trash', 18)}</button></td></tr>` }).join('')}
   </tbody></table></div>`;
+}
+/* ---------- PDF database produk (semua menu, semua outlet) ---------- */
+function htmlProduk(){
+  const e = x => esc(x === null || x === undefined ? '' : String(x)), r = n => rp(+n || 0), sorted = D.produk.slice().sort((a, b) => String(a.kategori || '').localeCompare(String(b.kategori || '')) || a.nama.localeCompare(b.nama));
+  const kat = {}; sorted.forEach(p => (kat[p.kategori || 'Tanpa kategori'] = kat[p.kategori || 'Tanpa kategori'] || []).push(p));
+  const outl = p => (p.outlets || []).length ? p.outlets.map(id => (outletById(id) || {}).nama).filter(Boolean).join(', ') : 'Semua';
+  const rows = L => L.map(p => { const pk = (+p.harga || 0) - (+p.hpp || 0), mg = p.harga ? pk / p.harga * 100 : 0;
+    return `<tr${p.aktif === false ? ' class="off"' : ''}><td><b>${e(p.nama)}</b>${p.aktif === false ? ' <i>(nonaktif)</i>' : ''}${p.stokMenu ? ' <i>· stok menu</i>' : ''}</td><td>${e(outl(p))}</td><td class="r">${r(p.harga)}</td><td class="r">${r(p.hpp)}</td><td class="r"><b>${r(pk)}</b></td><td class="r">${mg.toFixed(1)}%</td><td>${e(grupOf(p).map(g => g.nama).join(', '))}</td>${(+p.poin) ? `<td class="r">${p.poin}</td>` : '<td></td>'}</tr>` }).join('');
+  const all = D.produk.filter(p => p.aktif !== false), avg = all.length ? all.reduce((a, p) => a + (p.harga ? ((p.harga - p.hpp) / p.harga) : 0), 0) / all.length * 100 : 0;
+  return `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:10px;color:#1f2430;margin:18px}h1{font-size:18px;margin:0}h2{font-size:13px;margin:16px 0 6px;border-bottom:2px solid #3b6ef5;padding-bottom:3px}
+    table{width:100%;border-collapse:collapse;margin-bottom:6px}th,td{border:1px solid #dde1e8;padding:4px 5px;text-align:left;vertical-align:top}th{background:#eef2fb}.r{text-align:right}.mut{color:#8a91a0}tr.off td{color:#9aa0ab}</style></head><body>
+    <h1>${e(D.set.nama || 'Kasir')} — Database Produk</h1><div class="mut">Dibuat ${fdtFull(new Date().toISOString())} · ${D.produk.length} menu · ${D.grup.length} grup pilihan · ${D.outlets.length} outlet · rata-rata margin ${avg.toFixed(1)}%</div>
+    ${Object.keys(kat).map(k => `<h2>${e(k)} (${kat[k].length})</h2><table><tr><th>Menu</th><th>Outlet</th><th class="r">Harga jual</th><th class="r">HPP</th><th class="r">Profit kotor (Rp)</th><th class="r">Margin</th><th>Grup pilihan</th><th class="r">Poin</th></tr>${rows(kat[k])}</table>`).join('')}
+    ${D.grup.length ? `<h2>Grup pilihan (varian / topping / request)</h2><table><tr><th>Grup</th><th>Jenis</th><th>Aturan</th><th>Pilihan · +harga · +HPP · profit</th><th class="r">Dipakai</th></tr>
+      ${D.grup.map(g => `<tr><td><b>${e(g.nama)}</b></td><td>${e((JENIS.find(x => x[0] === g.jenis) || JENIS[0])[1])}</td><td>${g.wajib ? 'Wajib' : 'Opsional'} · ${g.multi ? 'Banyak' : 'Pilih 1'}</td>
+        <td>${g.opsi.map(o => `${e(o.nama)}${+o.harga || +o.hpp ? ` · +${r(o.harga)} · +${r(o.hpp)} · ${r((+o.harga || 0) - (+o.hpp || 0))}` : ''}`).join('<br>')}</td><td class="r">${D.produk.filter(p => (p.grup || []).includes(g.id)).length} menu</td></tr>`).join('')}</table>` : ''}
+    <h2>Outlet</h2><table><tr><th>No</th><th>Outlet</th><th>Kode</th><th>Struk pelanggan</th></tr>${D.outlets.map(o => `<tr><td>${o.no}</td><td>${e(o.nama)}</td><td>${e(o.kode || '')}</td><td>${o.struk === 'tidak' ? 'Tidak perlu' : 'Wajib'}</td></tr>`).join('')}</table>
+    </body></html>`;
+}
+async function pdfProduk(){
+  const nama = `Database Produk ${today()}.pdf`, html = htmlProduk();
+  const cetak = () => { const w = window.open('', '_blank'); if (!w) return toast('Izinkan pop-up untuk mencetak', 'bad'); w.document.write(html); w.document.close(); setTimeout(() => w.print(), 400) };
+  if (!D.set.gasUrl || !online()) return cetak();           // offline: cetak → "Simpan sebagai PDF"
+  toast('Membuat PDF…', 'warn');
+  try{
+    const j = await post({ action: 'htmlpdf', html, nama, pin: D.pinAuth || D.set.ownerPin || '' });
+    if (!j.ok) throw new Error(j.err === 'pin' ? 'PIN Owner tidak cocok — login Owner lagi' : j.err);
+    const bin = atob(j.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast('PDF database produk di-download');
+  }catch(e){ toast((e.message || 'Gagal') + ' — pakai cetak', 'warn'); cetak() }
 }
 function tblGrup(){
   if (!D.grup.length) return empty('layers', 'Belum ada grup pilihan', `<div class="muted" style="font-size:13px">Contoh: Topping, Ukuran, Gula, Es</div>`);
