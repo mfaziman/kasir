@@ -349,7 +349,7 @@ setTimeout(function(){ if (!window.__ok) window.__lama('aplikasi tidak berjalan'
    KASIR MULTI-OUTLET  ·  data tersimpan di localStorage
    ===================================================== */
 const K = 'posmo_v1';
-const APP_V = '59';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
+const APP_V = '60';                       // naikkan setiap rilis (sama dengan CACHE di sw.js)
 const GS_MIN = '40';                      // versi Code.gs minimal yang dibutuhkan
 const DEF = {
   outlets: [], users: [], produk: [], topping: [], grup: [], bahan: [],
@@ -2794,6 +2794,7 @@ function vBelanja(){
   const low = stokMenipis(), q = x => String(x).replace(/'/g, "\\'");
   m.innerHTML = `<div class="bar"><h2>Belanja</h2>${low.length ? `<button class="chip bad" onclick="lihatMenipis()">⚠️ ${low.length} stok habis/menipis</button>` : ''}<div class="sp"></div>
       <label class="row" style="gap:6px;font-size:13px">Tanggal <input type="date" class="inp sm" style="width:auto" value="${Dr.tgl}" onchange="bljDraft().tgl=this.value;save()"></label>
+      ${K.length !== new Set(K.map(x => bkey(x.nama))).size ? `<button class="btn sm" onclick="gabungKembarB()">Gabungkan nama kembar</button>` : ''}
       <button class="btn sm" onclick="editItemB()">${ic('plus', 16)} Item</button></div>
     <div class="bljwrap">
       <div class="bljkat">
@@ -2801,7 +2802,7 @@ function vBelanja(){
         ${tabs.length > 1 ? `<div class="chips" style="margin-bottom:10px">${tabs.map(t => `<button class="chip ${BLT === t ? 'on' : ''}" onclick="BLT='${q(t)}';vBelanja()">${t === 'semua' ? 'Semua' : esc(t)}</button>`).join('')}</div>` : ''}
         ${K.length ? (L.length ? `<div class="card blist">${tabs.slice(1).filter(t => LG[t]).map(t => `<div class="blk">${esc(t)} <span>${LG[t].length}</span></div>
             ${LG[t].map(x => { const c = Dr.c[x.id]; return `<div class="brow ${c ? 'on' : ''}">
-              <button class="bnm" onclick="bljPilih('${x.id}')"><b>${esc(x.nama)}</b><span>${x.harga ? rp(x.harga) : 'harga –'} / ${esc(x.satuan || 'satuan')}${x.tempat ? ' · ' + esc(x.tempat) : ''}</span></button>
+              <button class="bnm" onclick="bljPilih('${x.id}')"><b>${esc(x.nama)}</b><span>${x.harga ? rp(x.harga) : 'harga –'} / ${esc(x.satuan || 'satuan')}${x.tempat ? ' · ' + esc(x.tempat) : ''}${(x.outlets || []).length ? ' · 🏪 ' + esc(x.outlets.map(id => (outletById(id) || {}).nama).filter(Boolean).join(', ')) : ''}</span></button>
               ${c ? `<div class="qbox sm"><button onclick="bljQty('${x.id}',-1)">−</button><input inputmode="decimal" value="${fq(c.qty)}" onchange="bljSetQ('${x.id}',this.value)"><button onclick="bljQty('${x.id}',1)">+</button></div>`
                   : `<button class="btn sm" onclick="bljPilih('${x.id}')">${ic('plus', 16)}</button>`}
               <button class="icon-btn" onclick="editItemB('${x.id}')">${ic('edit', 16)}</button></div>` }).join('')}`).join('')}</div>` : '<div class="muted">Tidak ditemukan.</div>')
@@ -2838,22 +2839,51 @@ function ubahHargaC(id){
   });
 }
 function editItemB(id){
-  const K = katB(), x = K.find(i => i.id === id) || { id: uid(), nama: '', satuan: '', harga: 0, tempat: '' };
+  const K = katB(), x = K.find(i => i.id === id) || { id: uid(), nama: '', satuan: '', harga: 0, tempat: '', outlets: [] };
   formModal(id ? 'Edit item belanja' : 'Item belanja baru', x, [['nama', 'Nama item', 'wide', 'cth: Susu UHT, Gelas plastik 16oz'], ['kategori', 'Kategori', '', 'cth: Bahan baku, Kemasan'], ['satuan', 'Satuan beli', '', 'cth: dus, kg, pack'],
-    ['harga', 'Harga / satuan', 'money'], ['tempat', 'Tempat beli', 'select', [['', '–']].concat(TEMPAT.map(t => [t, t]))]], o => {
-    o.kategori = String(o.kategori || '').trim();
+    ['harga', 'Harga / satuan', 'money'], ['tempat', 'Tempat beli', 'select', [['', '–']].concat(TEMPAT.map(t => [t, t]))], ['outlets', '', 'outlets']], o => {
+    o.kategori = String(o.kategori || '').trim(); o.nama = String(o.nama || '').trim();
     if (!o.nama) return 'Isi nama item';
-    o.harga = +o.harga || 0; upsert(K, o); keuDirty(); vBelanja();
+    const kembar = K.find(i => i.id !== o.id && bkey(i.nama) === bkey(o.nama));
+    if (kembar) return `"${kembar.nama}" sudah ada di katalog — edit item itu dan centang outletnya`;
+    o.harga = +o.harga || 0; upsert(K, o); keuDirty();
+    const n = sambungStok(o.nama, o.outlets || []);
+    if (n) toast(`Bahan "${o.nama}" masuk daftar stok di ${n} outlet`);
+    vBelanja();
   });
+  const fo = [...document.querySelectorAll('#mbox .fl')].find(e => e.textContent.startsWith('Outlet'));
+  if (fo){ fo.textContent = 'Ada di outlet (boleh lebih dari 1)'; fo.insertAdjacentHTML('afterend', '<div class="muted" style="font-size:12px;margin:-2px 0 6px">Nama item otomatis masuk daftar stok outlet yang dicentang. Harga & jumlah belanja tidak ikut.</div>') }
   const kt = $('#mbox [data-k="kategori"]');
   if (kt){ kt.setAttribute('list', 'katL'); kt.insertAdjacentHTML('afterend', `<datalist id="katL">${[...new Set(['Bahan baku', 'Kemasan', 'Kebersihan', 'Gas & operasional', 'Lainnya'].concat(K.map(i => i.kategori).filter(Boolean)))].map(k => `<option value="${esc(k)}">`).join('')}</datalist>`) }
   if (id){ const f = $('#mbox .mf'); if (f) f.insertAdjacentHTML('afterbegin', `<button class="btn" style="color:var(--bad)" onclick="hapusItemB('${id}')">${ic('trash', 18)}</button>`) }
+}
+// hubungkan nama item belanja ke daftar bahan stok outlet yang dipilih (hanya nama; harga/jumlah tidak ikut)
+function sambungStok(nama, outs){
+  outs = (outs || []).filter(id => outletById(id)); if (!outs.length) return 0;
+  let b = D.bahan.find(x => bkey(x.nama) === bkey(nama)), n = 0;
+  if (!b){ D.bahan.push({ id: uid(), nama, satuan: '', min: 0, outlets: outs.slice() }); n = outs.length }
+  else if ((b.outlets || []).length){ outs.forEach(id => { if (!b.outlets.includes(id)){ b.outlets.push(id); n++ } }) }
+  if (n) dirty();
+  return n;
+}
+// item katalog dengan nama sama digabung jadi 1 (outlet digabung, harga yang terisi dipakai)
+function gabungKembarB(){
+  const K = katB(), by = {}, buang = []; let n = 0;
+  K.forEach(x => { const k = bkey(x.nama), y = by[k];
+    if (!y){ by[k] = x; return }
+    y.outlets = [...new Set((y.outlets || []).concat(x.outlets || []))];
+    ['harga', 'satuan', 'tempat', 'kategori'].forEach(f => { if (!y[f] && x[f]) y[f] = x[f] });
+    const Dr = bljDraft(); if (Dr.c[x.id]){ if (!Dr.c[y.id]) Dr.c[y.id] = Dr.c[x.id]; delete Dr.c[x.id] }
+    buang.push(x.id); n++ });
+  keu().belanjaKat = K.filter(x => !buang.includes(x.id));
+  Object.values(by).forEach(y => sambungStok(y.nama, y.outlets));
+  keuDirty(); save(); toast(n + ' item kembar digabung'); vBelanja();
 }
 function hapusItemB(id){ confirmBox('Hapus item dari katalog belanja?', () => { keu().belanjaKat = katB().filter(x => x.id !== id); delete bljDraft().c[id]; keuDirty(); vBelanja() }, true) }
 function ambilDariBahan(){
   const K = katB(), ada = new Set(K.map(x => bkey(x.nama)));
   [...new Map(D.bahan.map(b => [bkey(b.nama), b])).values()].forEach(b => { if (!ada.has(bkey(b.nama)))
-    K.push({ id: uid(), nama: b.nama, kategori: 'Bahan baku', satuan: b.satuanBeli || b.satuan || '', harga: +b.hargaBeli || 0, tempat: b.tempat || '' }) });
+    K.push({ id: uid(), nama: b.nama, kategori: 'Bahan baku', satuan: b.satuanBeli || b.satuan || '', harga: +b.hargaBeli || 0, tempat: b.tempat || '', outlets: (b.outlets || []).length ? b.outlets.slice() : D.outlets.map(o => o.id) }) });
   keuDirty(); toast('Item diambil dari daftar Bahan — cek satuan & harganya'); vBelanja();
 }
 // info stok habis/menipis dari closing (hanya pengingat)
